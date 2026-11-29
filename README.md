@@ -9,12 +9,12 @@ Full spec: [PLAN.md](PLAN.md).
 
 | Branch | Content |
 |--------|---------|
-| `main` | **Release build only** — ready-to-host files (frontend build + `api/` backend + `schema.sql`) |
-| `develop` | Full monorepo: `frontend/`, `backend/`, `database/`, `deploy/`, `scripts/` |
-| `main-backend` | Backend source only (CodeIgniter 4) |
-| `main-frontend` | Frontend source only (React/Vite) |
+| `main` | **Build output only** (frontend build + `api/` backend + `.htaccess`) |
+| `develop` | Monorepo: `frontend/`, `backend/`, `database/`, `deploy/`, `scripts/`, `PLAN.md`, `CLAUDE.md` |
+| `main-backend` | CodeIgniter 4 files only (split from `backend/`) |
+| `main-frontend` | Vite + React files only (split from `frontend/`) |
 
-`main-backend` / `main-frontend` are split out of `develop` with `git subtree split`:
+Update split branches from `develop`:
 
 ```bash
 git subtree split -P backend  -b main-backend
