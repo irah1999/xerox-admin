@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit087f99e580be4560818b9522ab0ef1d9
+class ComposerStaticInitaa4b452a7ecb5ed90313d391a995877c
 {
     public static $prefixLengthsPsr4 = array (
         'Z' => 
@@ -102,6 +102,7 @@ class ComposerStaticInit087f99e580be4560818b9522ab0ef1d9
         'App\\Commands\\ResetAdminPassword' => __DIR__ . '/../..' . '/app/Commands/ResetAdminPassword.php',
         'App\\Controllers\\Api\\Admin\\Announcements' => __DIR__ . '/../..' . '/app/Controllers/Api/Admin/Announcements.php',
         'App\\Controllers\\Api\\Admin\\Auth' => __DIR__ . '/../..' . '/app/Controllers/Api/Admin/Auth.php',
+        'App\\Controllers\\Api\\Admin\\Payments' => __DIR__ . '/../..' . '/app/Controllers/Api/Admin/Payments.php',
         'App\\Controllers\\Api\\Admin\\Reports' => __DIR__ . '/../..' . '/app/Controllers/Api/Admin/Reports.php',
         'App\\Controllers\\Api\\Admin\\Settings' => __DIR__ . '/../..' . '/app/Controllers/Api/Admin/Settings.php',
         'App\\Controllers\\Api\\Admin\\Tickets' => __DIR__ . '/../..' . '/app/Controllers/Api/Admin/Tickets.php',
@@ -122,6 +123,7 @@ class ComposerStaticInit087f99e580be4560818b9522ab0ef1d9
         'App\\Libraries\\ImageService' => __DIR__ . '/../..' . '/app/Libraries/ImageService.php',
         'App\\Libraries\\Jwt' => __DIR__ . '/../..' . '/app/Libraries/Jwt.php',
         'App\\Libraries\\Settings' => __DIR__ . '/../..' . '/app/Libraries/Settings.php',
+        'App\\Libraries\\TicketService' => __DIR__ . '/../..' . '/app/Libraries/TicketService.php',
         'CodeIgniter\\API\\ApiException' => __DIR__ . '/..' . '/codeigniter4/framework/system/API/ApiException.php',
         'CodeIgniter\\API\\BaseTransformer' => __DIR__ . '/..' . '/codeigniter4/framework/system/API/BaseTransformer.php',
         'CodeIgniter\\API\\ResponseTrait' => __DIR__ . '/..' . '/codeigniter4/framework/system/API/ResponseTrait.php',
@@ -1252,9 +1254,9 @@ class ComposerStaticInit087f99e580be4560818b9522ab0ef1d9
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit087f99e580be4560818b9522ab0ef1d9::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit087f99e580be4560818b9522ab0ef1d9::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit087f99e580be4560818b9522ab0ef1d9::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitaa4b452a7ecb5ed90313d391a995877c::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitaa4b452a7ecb5ed90313d391a995877c::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitaa4b452a7ecb5ed90313d391a995877c::$classMap;
 
         }, null, ClassLoader::class);
     }

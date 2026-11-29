@@ -5,7 +5,7 @@
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
-        'reference' => 'd4b6e3f5f79c48daceb4bad260d4b2b76e9231e7',
+        'reference' => '2e1dcdbbd3c33cd63778015e8babf176bad712a3',
         'name' => 'codeigniter4/appstarter',
         'dev' => false,
     ),
@@ -16,7 +16,7 @@
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
-            'reference' => 'd4b6e3f5f79c48daceb4bad260d4b2b76e9231e7',
+            'reference' => '2e1dcdbbd3c33cd63778015e8babf176bad712a3',
             'dev_requirement' => false,
         ),
         'codeigniter4/framework' => array(
