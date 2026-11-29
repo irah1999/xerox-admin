@@ -1,1 +1,0 @@
-import{B as e,p as t,z as n}from"./index-DP3iFm-B.js";var r={name:`search`,size:24,node:[[`path`,{d:`m21 21-4.34-4.34`,key:`14j7rj`}],[`circle`,{cx:`11`,cy:`11`,r:`8`,key:`4ej97u`}]]};r.node;var i=t(r),a=e(n(),1);function o(e,t=400){let[n,r]=(0,a.useState)(e);return(0,a.useEffect)(()=>{let n=setTimeout(()=>r(e),t);return()=>clearTimeout(n)},[e,t]),n}export{i as n,o as t};

@@ -120,7 +120,7 @@ class Tickets extends ApiController
         $v = service('validation')->setRules([
             'name'           => 'required|max_length[25]|regex_match[/^[\p{L}\p{N} .\'-]+$/u]',
             'mobile_no'      => 'required|exact_length[10]|regex_match[/^[6-9][0-9]{9}$/]',
-            'application_no' => 'required|max_length[52]|alpha_numeric',
+            'application_no' => 'required|max_length[52]|regex_match[/^[A-Za-z0-9\-\/\\\\_.]+$/]',
             'total_amount'   => 'required|decimal|greater_than[0]|less_than_equal_to[100000]',
             'advance_amount' => 'permit_empty|decimal|greater_than_equal_to[0]|less_than_equal_to[100000]',
             'address'        => 'permit_empty|max_length[250]',
@@ -128,7 +128,7 @@ class Tickets extends ApiController
         ], [
             'name'           => ['required' => 'Name is required.', 'max_length' => 'Name can be at most 25 characters.', 'regex_match' => 'Name contains invalid characters.'],
             'mobile_no'      => ['required' => 'Mobile number is required.', 'exact_length' => 'Enter a valid 10 digit mobile number.', 'regex_match' => 'Enter a valid 10 digit Indian mobile number.'],
-            'application_no' => ['required' => 'Application number is required.', 'max_length' => 'At most 52 characters.', 'alpha_numeric' => 'Only letters and numbers are allowed.'],
+            'application_no' => ['required' => 'Application number is required.', 'max_length' => 'At most 52 characters.', 'regex_match' => 'Only letters, numbers and - / \\ _ . are allowed.'],
             'total_amount'   => ['required' => 'Total amount is required.', 'greater_than' => 'Total must be greater than 0.', 'less_than_equal_to' => 'Maximum is 1,00,000.', 'decimal' => 'Enter a valid amount.'],
             'advance_amount' => ['less_than_equal_to' => 'Maximum is 1,00,000.', 'decimal' => 'Enter a valid amount.'],
         ]);
