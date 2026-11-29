@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/release}"
 
 echo "==> Frontend build"
-(cd "$ROOT/frontend" && npm ci && npm run build)
+(cd "$ROOT/frontend" && { [ -d node_modules ] || npm ci; } && npm run build)
 
 echo "==> Assembling $OUT"
 rm -rf "$OUT" && mkdir -p "$OUT/api"

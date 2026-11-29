@@ -17,7 +17,7 @@ function ApplyButton({ a, className = '' }: { a: Announcement; className?: strin
   return (
     <a href={whatsappLink(data, a)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
       className={`inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 py-2 text-sm font-semibold text-white hover:brightness-95 ${className}`}>
-      <MessageCircle className="size-4" /> Apply on WhatsApp
+      <MessageCircle className="size-4" /> Contact Us
     </a>
   )
 }

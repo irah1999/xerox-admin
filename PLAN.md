@@ -347,7 +347,7 @@ Each migration has proper `down()`. Seeder: `AdminSeeder` (dev only; production 
 - Audit log entry for every export.
 
 ### 6.5 Public Site UX
-- **Hero slider:** latest 5, Swiper with autoplay (5s), pause on hover, lazy images, "NEW" badge for items < 48h, gradient overlay with title + "Apply on WhatsApp" button.
+- **Hero slider:** latest 5, Swiper with autoplay (5s), pause on hover, lazy images, "NEW" badge for items < 48h, gradient overlay with title + "Contact Us" (WhatsApp) button.
 - **Feed:** responsive grid (1 / 2 / 3 / 4 cols), card with thumbnail, title, description, posted "x hours ago", Apply button.
 - **Infinite scroll:** `IntersectionObserver` sentinel + TanStack `useInfiniteQuery`, skeleton loaders, "You're all caught up" end state, retry on error.
 - **Search:** debounced 400 ms, resets cursor, highlights, empty state illustration.
@@ -480,7 +480,7 @@ Each migration has proper `down()`. Seeder: `AdminSeeder` (dev only; production 
 |-------|-------------------|----------------|
 | ticket.name | `required\|max_length[25]\|regex_match[/^[\p{L}\p{N} .'-]+$/u]` | string 1-25 |
 | ticket.mobile_no | `required\|exact_length[10]\|regex_match[/^[6-9][0-9]{9}$/]` | regex |
-| ticket.application_no | `required\|max_length[52]\|alpha_numeric\|is_unique` | regex `^[A-Za-z0-9]{1,52}$` |
+| ticket.application_no | `required\|max_length[52]\|regex_match[/^[A-Za-z0-9\-\/\\_.]+$/]` + unique check | regex `^[A-Za-z0-9\-/\\_.]{1,52}$` |
 | ticket.total_amount | `required\|decimal\|greater_than[0]\|less_than_equal_to[100000]` | number 1..100000 |
 | ticket.advance_amount | `permit_empty\|decimal\|less_than_equal_to[100000]` + custom `<= total` | number 0..100000, refine |
 | ticket.balance_amount | computed server-side (client value ignored) | readonly |

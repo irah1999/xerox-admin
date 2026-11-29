@@ -102,7 +102,7 @@ function WhatsApp({ number }: { number: string }) {
   return (
     <Card className="p-5">
       <h2 className="mb-4 text-base font-semibold">WhatsApp Number</h2>
-      <Field label="WhatsApp Number" required error={err} hint="Used on the public site's Apply button">
+      <Field label="WhatsApp Number" required error={err} hint="Used on the public site's Contact Us button">
         <div className="flex gap-2">
           <span className="grid h-10 place-items-center rounded-lg border border-border bg-accent px-3 text-sm">+91</span>
           <Input inputMode="numeric" maxLength={10} value={v} readOnly={!edit} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} />

@@ -15,7 +15,7 @@ const money = (label: string, min: number) =>
 const schema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(25, 'Max 25 characters'),
   mobile_no: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10 digit mobile number'),
-  application_no: z.string().regex(/^[A-Za-z0-9]{1,52}$/, 'Letters and numbers only (max 52)'),
+  application_no: z.string().regex(/^[A-Za-z0-9\-/\\_.]{1,52}$/, 'Letters, numbers and - / \\ _ . only (max 52)'),
   total_amount: money('Total', 1),
   advance_amount: money('Advance', 0).or(z.literal('')),
   address: z.string().max(250, 'Max 250 characters'),

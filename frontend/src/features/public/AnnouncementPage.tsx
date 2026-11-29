@@ -30,7 +30,7 @@ export default function AnnouncementPage() {
             {data.description && <p className="whitespace-pre-line text-muted">{data.description}</p>}
             <a href={whatsappLink(cfg.data, data)} target="_blank" rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-lg bg-[#25D366] px-5 py-2.5 font-semibold text-white hover:brightness-95">
-              <MessageCircle className="size-4" /> Apply on WhatsApp
+              <MessageCircle className="size-4" /> Contact Us
             </a>
           </div>
         </article>
