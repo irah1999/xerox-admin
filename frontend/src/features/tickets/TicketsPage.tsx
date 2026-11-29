@@ -1,0 +1,101 @@
+import { useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button, Card, ConfirmDialog, DataTable, Input, Select, type Column } from '@/components/ui'
+import { api, apiErrors, type Envelope } from '@/lib/api'
+import { useDebounce } from '@/lib/useDebounce'
+import { cn, fmtDate, inr } from '@/lib/utils'
+import TicketForm, { type TicketValues } from './TicketForm'
+import type { Ticket } from './types'
+
+export default function TicketsPage() {
+  const qc = useQueryClient()
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState('id')
+  const [order, setOrder] = useState<'asc' | 'desc'>('desc')
+  const [f, setF] = useState({ date_from: '', date_to: '', balance: '', min: '', max: '' })
+  const [editing, setEditing] = useState<Ticket | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
+  const [errs, setErrs] = useState<Record<string, string>>({})
+  const [del, setDel] = useState<Ticket | null>(null)
+  const q = useDebounce(search, 400)
+
+  const params = { page, limit, search: q, sort, order, ...f }
+  const { data, isFetching } = useQuery({
+    queryKey: ['tickets', params],
+    queryFn: async () => (await api.get<Envelope<Ticket[]>>('/tickets', { params })).data,
+    placeholderData: keepPreviousData,
+  })
+
+  const save = useMutation({
+    mutationFn: (v: TicketValues) => editing ? api.put(`/tickets/${editing.id}`, v) : api.post('/tickets', v),
+    onSuccess: () => { toast.success(editing ? 'Ticket updated' : 'Ticket created'); setFormOpen(false); qc.invalidateQueries({ queryKey: ['tickets'] }) },
+  })
+  const remove = useMutation({
+    mutationFn: (id: number) => api.delete(`/tickets/${id}`),
+    onSuccess: () => { toast.success('Ticket deleted'); setDel(null); qc.invalidateQueries({ queryKey: ['tickets'] }) },
+    onError: (e) => toast.error(apiErrors(e).message),
+  })
+
+  const submit = async (v: TicketValues) => {
+    setErrs({})
+    try { await save.mutateAsync(v) } catch (e) {
+      const { message, fields } = apiErrors(e)
+      if (Object.keys(fields).length) setErrs(fields); else toast.error(message)
+    }
+  }
+  const toggleSort = (k: string) => { if (sort === k) setOrder(order === 'asc' ? 'desc' : 'asc'); else { setSort(k); setOrder('asc') } setPage(1) }
+  const setFilter = (k: keyof typeof f, v: string) => { setF({ ...f, [k]: v }); setPage(1) }
+
+  const cols: Column<Ticket>[] = [
+    { key: 'ticket_date', header: 'Date', sortable: true, render: (r) => fmtDate(r.ticket_date) },
+    { key: 'name', header: 'Name', sortable: true, render: (r) => <span className="font-medium">{r.name}</span> },
+    { key: 'mobile_no', header: 'Mobile', sortable: true, render: (r) => r.mobile_no },
+    { key: 'application_no', header: 'Application No', sortable: true, render: (r) => r.application_no },
+    { key: 'total_amount', header: 'Total', sortable: true, className: 'text-right', render: (r) => inr(r.total_amount) },
+    { key: 'advance_amount', header: 'Advance', sortable: true, className: 'text-right', render: (r) => inr(r.advance_amount) },
+    { key: 'balance_amount', header: 'Balance', sortable: true, className: 'text-right', render: (r) => (
+      <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', Number(r.balance_amount) > 0 ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success')}>{inr(r.balance_amount)}</span>
+    ) },
+    { key: 'actions', header: '', className: 'text-right', render: (r) => (
+      <div className="flex justify-end gap-1">
+        <Button size="sm" variant="ghost" aria-label="Edit" onClick={() => { setEditing(r); setErrs({}); setFormOpen(true) }}><Pencil className="size-4" /></Button>
+        <Button size="sm" variant="ghost" aria-label="Delete" className="text-danger" onClick={() => setDel(r)}><Trash2 className="size-4" /></Button>
+      </div>
+    ) },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+          <Input className="pl-9" placeholder="Search name, mobile, application no" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} />
+        </div>
+        <Button onClick={() => { setEditing(null); setErrs({}); setFormOpen(true) }}><Plus className="size-4" /> Add Ticket</Button>
+      </div>
+
+      <Card className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <label className="space-y-1 text-xs text-muted">From<Input type="date" value={f.date_from} onChange={(e) => setFilter('date_from', e.target.value)} /></label>
+        <label className="space-y-1 text-xs text-muted">To<Input type="date" value={f.date_to} onChange={(e) => setFilter('date_to', e.target.value)} /></label>
+        <label className="space-y-1 text-xs text-muted">Balance
+          <Select value={f.balance} onChange={(e) => setFilter('balance', e.target.value)}>
+            <option value="">All</option><option value="pending">Pending</option><option value="cleared">Cleared</option>
+          </Select>
+        </label>
+        <label className="space-y-1 text-xs text-muted">Min total<Input inputMode="numeric" value={f.min} onChange={(e) => setFilter('min', e.target.value.replace(/\D/g, ''))} /></label>
+        <label className="space-y-1 text-xs text-muted">Max total<Input inputMode="numeric" value={f.max} onChange={(e) => setFilter('max', e.target.value.replace(/\D/g, ''))} /></label>
+      </Card>
+
+      <DataTable columns={cols} rows={data?.data ?? []} loading={isFetching} sort={sort} order={order} onSort={toggleSort}
+        page={page} pages={data?.meta.pages ?? 1} total={data?.meta.total ?? 0} limit={limit} onPage={setPage} onLimit={(l) => { setLimit(l); setPage(1) }} />
+
+      <TicketForm open={formOpen} ticket={editing} serverErrors={errs} onClose={() => setFormOpen(false)} onSubmit={submit} />
+      <ConfirmDialog open={!!del} title="Delete ticket" message={`Delete ticket for ${del?.name} (${del?.application_no})? This cannot be undone.`}
+        loading={remove.isPending} onConfirm={() => del && remove.mutate(del.id)} onClose={() => setDel(null)} />
+    </div>
+  )
+}

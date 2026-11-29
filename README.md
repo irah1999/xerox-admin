@@ -1,93 +1,80 @@
-# xerox-admin
+# Xerox Admin & Job Announcements Portal
 
+Admin panel (Tickets, Announcements, Reports, Settings) + public TN Govt exam/job announcements site with WhatsApp apply.
+Full spec: [PLAN.md](PLAN.md).
 
+**Stack:** React 19 (Vite, TS, Tailwind 4) · CodeIgniter 4 (PHP 8.2+) · MySQL 8
 
-## Getting started
+## Branches
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+| Branch | Content |
+|--------|---------|
+| `main` | **Release build only** — ready-to-host files (frontend build + `api/` backend + `schema.sql`) |
+| `develop` | Full monorepo: `frontend/`, `backend/`, `database/`, `deploy/`, `scripts/` |
+| `main-backend` | Backend source only (CodeIgniter 4) |
+| `main-frontend` | Frontend source only (React/Vite) |
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+`main-backend` / `main-frontend` are split out of `develop` with `git subtree split`:
 
-## Add your files
+```bash
+git subtree split -P backend  -b main-backend
+git subtree split -P frontend -b main-frontend
+```
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## 1. Database
+
+```bash
+mysql -u root -p < database/schema.sql      # creates DB `sample-admin` + tables + seed
+```
+
+Seeded admin: **hari@gmail.com / hari@123** (temporary — change it in *Settings* after first login).
+
+## 2. Run locally
+
+```bash
+# backend  (http://localhost:8080)
+cd backend
+composer install
+cp .env.example .env        # set DB password, JWT_SECRET
+php spark serve
+
+# frontend (http://localhost:5173, /api is proxied to :8080)
+cd frontend
+npm install
+npm run dev
+```
+
+- Public site: <http://localhost:5173/>
+- Admin: <http://localhost:5173/admin/login>
+
+`php spark admin:reset-password <new>` resets the admin password (CLI only, no forgot-password flow).
+
+## 3. Build & host (`main` branch)
+
+```bash
+scripts/build.sh            # -> ./release  (frontend build + api/ + .htaccess + schema.sql)
+```
+
+Upload the contents of `main` (or `release/`) to the web root (Apache, PHP 8.2+, `mod_rewrite`):
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/harikrishnan.y/xerox-admin.git
-git branch -M main
-git push -uf origin main
+/                  index.html, assets/, .htaccess      (React build)
+/api/              CodeIgniter 4 (only api/public is web reachable)
+/schema.sql        import once, then delete from the server
 ```
 
-## Integrate with your tools
+On the server:
+1. Import `schema.sql` into MySQL.
+2. `cp api/.env.example api/.env` and set:
+   - `CI_ENVIRONMENT = production`
+   - `app.baseURL = 'https://your-domain.com/api/'`
+   - `app.allowedOrigins = 'https://your-domain.com'`, `app.siteURL = 'https://your-domain.com'`
+   - `app.cookieSecure = true` (HTTPS required)
+   - DB credentials, a long random `JWT_SECRET`
+3. Make `api/writable` and `api/public/uploads` writable by the web server user.
+4. Frontend and API **must share the same domain** (cookies are `SameSite=Strict`).
 
-* [Set up project integrations](https://gitlab.com/harikrishnan.y/xerox-admin/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Security notes
+Argon2id passwords · JWT access (15 min) + rotating refresh token (7 d) in httpOnly cookies · CSRF double-submit header ·
+login lockout + IP throttling · sort/order whitelists · image re-encoding (EXIF stripped) · CSV/Excel formula-injection guard ·
+CORS allow-list · security headers · audit log.
