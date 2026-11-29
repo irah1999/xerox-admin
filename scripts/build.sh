@@ -15,7 +15,7 @@ cp -r "$ROOT/frontend/dist/." "$OUT/"
 cp "$ROOT/deploy/web.htaccess" "$OUT/.htaccess"
 
 echo "==> Backend (production deps)"
-rsync -a --exclude '.env' --exclude 'vendor' --exclude 'tests' --exclude '.git' \
+rsync -a --exclude '.env' --exclude 'vendor' --exclude 'tests' --exclude '.git' --exclude '.gitignore' \
       --exclude 'writable/cache/*' --exclude 'writable/logs/*' --exclude 'writable/session/*' --exclude 'writable/debugbar/*' \
       --exclude 'public/uploads/*' "$ROOT/backend/" "$OUT/api/"
 mkdir -p "$OUT/api/public/uploads" "$OUT/api/writable/"{cache,logs,session,debugbar,uploads}
