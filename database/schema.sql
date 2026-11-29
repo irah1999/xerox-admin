@@ -11,7 +11,7 @@ CREATE DATABASE IF NOT EXISTS `sample-admin`
 USE `sample-admin`;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS audit_logs, announcements, media, tickets,
+DROP TABLE IF EXISTS audit_logs, announcements, media, ticket_payments, tickets,
                      login_attempts, refresh_tokens, settings, admins;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -95,6 +95,7 @@ CREATE TABLE media (
 -- ---------------------------------------------------------------------
 CREATE TABLE tickets (
   id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  ticket_code     VARCHAR(20)     NULL,                -- unique public ID, e.g. TKT-000123 (set right after insert)
   name            VARCHAR(25)     NOT NULL,
   mobile_no       CHAR(10)        NOT NULL,
   application_no  VARCHAR(52)     NOT NULL,
@@ -103,6 +104,8 @@ CREATE TABLE tickets (
   balance_amount  DECIMAL(10,2)   NOT NULL DEFAULT 0,
   address         VARCHAR(250)    NULL,
   ticket_date     DATE            NOT NULL,
+  status          VARCHAR(10)     NOT NULL DEFAULT 'open',   -- open | paid (paid = locked)
+  closed_at       DATETIME        NULL,                -- when fully paid
   created_by      BIGINT UNSIGNED NOT NULL,
   updated_by      BIGINT UNSIGNED NULL,
   created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -111,19 +114,45 @@ CREATE TABLE tickets (
   -- Application No unique among NON-deleted rows (deleted number can be reused)
   app_no_active   VARCHAR(52) GENERATED ALWAYS AS (IF(deleted_at IS NULL, application_no, NULL)) STORED,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_tickets_code (ticket_code),
   UNIQUE KEY uq_tickets_application_no (app_no_active),
   KEY idx_tickets_date (ticket_date, deleted_at),
   KEY idx_tickets_mobile (mobile_no),
   KEY idx_tickets_name (name),
   KEY idx_tickets_created_by (created_by),
   KEY idx_tickets_balance (balance_amount),
+  KEY idx_tickets_status (status, deleted_at, ticket_date),
   CONSTRAINT chk_tickets_total   CHECK (total_amount   >= 0 AND total_amount   <= 100000),
   CONSTRAINT chk_tickets_advance CHECK (advance_amount >= 0 AND advance_amount <= 100000),
   CONSTRAINT chk_tickets_balance CHECK (balance_amount >= 0 AND balance_amount <= 100000),
   CONSTRAINT chk_tickets_adv_le_total CHECK (advance_amount <= total_amount),
   CONSTRAINT chk_tickets_balance_calc CHECK (balance_amount = total_amount - advance_amount),
+  CONSTRAINT chk_tickets_status CHECK ((status = 'paid' AND balance_amount = 0) OR (status = 'open' AND balance_amount > 0)),
   CONSTRAINT fk_tickets_created FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE RESTRICT,
   CONSTRAINT fk_tickets_updated FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 5b. ticket_payments (child of tickets: advance + every instalment)
+--     tickets.advance_amount = SUM(ticket_payments.amount)  (kept in sync by the API, in one transaction)
+-- ---------------------------------------------------------------------
+CREATE TABLE ticket_payments (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  ticket_id   BIGINT UNSIGNED NOT NULL,
+  amount      DECIMAL(10,2)   NOT NULL,
+  paid_on     DATE            NOT NULL,
+  method      VARCHAR(10)     NOT NULL DEFAULT 'cash',   -- cash | upi | other
+  note        VARCHAR(100)    NULL,
+  created_by  BIGINT UNSIGNED NOT NULL,
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_tp_ticket (ticket_id, paid_on, id),          -- history + SUM per ticket
+  KEY idx_tp_paid_on (paid_on),                         -- daily collection reports
+  KEY idx_tp_created_by (created_by),
+  CONSTRAINT chk_tp_amount CHECK (amount > 0 AND amount <= 100000),
+  CONSTRAINT chk_tp_method CHECK (method IN ('cash', 'upi', 'other')),
+  CONSTRAINT fk_tp_ticket  FOREIGN KEY (ticket_id)  REFERENCES tickets(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_tp_created FOREIGN KEY (created_by) REFERENCES admins(id)  ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

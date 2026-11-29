@@ -19,6 +19,9 @@ $routes->group('v1', ['namespace' => 'App\Controllers\Api'], static function ($r
         $routes->get('tickets/(:num)', 'Admin\Tickets::show/$1');
         $routes->put('tickets/(:num)', 'Admin\Tickets::update/$1');
         $routes->delete('tickets/(:num)', 'Admin\Tickets::delete/$1');
+        $routes->get('tickets/(:num)/payments', 'Admin\Payments::index/$1');
+        $routes->post('tickets/(:num)/payments', 'Admin\Payments::create/$1');
+        $routes->delete('tickets/(:num)/payments/(:num)', 'Admin\Payments::delete/$1/$2');
 
         $routes->get('announcements', 'Admin\Announcements::index');
         $routes->post('announcements', 'Admin\Announcements::create');

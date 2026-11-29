@@ -5,11 +5,12 @@ namespace App\Controllers\Api\Admin;
 use App\Controllers\Api\ApiController;
 use App\Libraries\Audit;
 use App\Libraries\AuthContext;
+use App\Libraries\TicketService;
 
 class Tickets extends ApiController
 {
-    public const SELECT = 'id, name, mobile_no, application_no, total_amount, advance_amount, balance_amount, address, ticket_date, created_at, updated_at';
-    private const SORT = ['id', 'name', 'mobile_no', 'application_no', 'total_amount', 'advance_amount', 'balance_amount', 'ticket_date', 'created_at'];
+    public const SELECT = TicketService::SELECT;
+    private const SORT = ['id', 'ticket_code', 'status', 'name', 'mobile_no', 'application_no', 'total_amount', 'advance_amount', 'balance_amount', 'ticket_date', 'created_at'];
 
     /** Shared by Reports: builds the filtered query. */
     public static function filtered(array $g): \CodeIgniter\Database\BaseBuilder
@@ -17,13 +18,16 @@ class Tickets extends ApiController
         $b = db_connect()->table('tickets')->where('deleted_at', null);
 
         if (($s = trim((string) ($g['search'] ?? ''))) !== '') {
-            $b->groupStart()->like('name', $s)->orLike('mobile_no', $s)->orLike('application_no', $s)->groupEnd();
+            $b->groupStart()->like('name', $s)->orLike('mobile_no', $s)->orLike('application_no', $s)->orLike('ticket_code', $s)->groupEnd();
         }
         foreach (['date_from' => '>=', 'date_to' => '<='] as $k => $op) {
             $d = $g[$k] ?? null;
             if ($d && ($dt = \DateTime::createFromFormat('Y-m-d', $d)) && $dt->format('Y-m-d') === $d) {
                 $b->where("ticket_date $op", $d);
             }
+        }
+        if (in_array($g['status'] ?? '', ['open', 'paid'], true)) {
+            $b->where('status', $g['status']);
         }
         if (($g['balance'] ?? '') === 'pending') {
             $b->where('balance_amount >', 0);
@@ -55,7 +59,7 @@ class Tickets extends ApiController
 
     public function show($id = null)
     {
-        $row = $this->find((int) $id);
+        $row = TicketService::detail((int) $id);
         return $row ? $this->ok($row) : $this->fail('Ticket not found.', 404);
     }
 
@@ -65,33 +69,72 @@ class Tickets extends ApiController
         if ($err) {
             return $this->fail('Validation failed.', 422, $err);
         }
-        $data += ['created_by' => AuthContext::id(), 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')];
+        $now  = date('Y-m-d H:i:s');
+        $adv  = $data['advance_amount'];
+        $paid = $data['balance_amount'] <= 0;
+        $data += [
+            'status'     => $paid ? 'paid' : 'open',
+            'closed_at'  => $paid ? $now : null,
+            'created_by' => AuthContext::id(),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
         $db = db_connect();
+        $db->transStart();
         $db->table('tickets')->insert($data);
         $id = (int) $db->insertID();
+        $db->table('tickets')->where('id', $id)->update(['ticket_code' => TicketService::code($id)]);
+        if ($adv > 0) {
+            $db->table('ticket_payments')->insert([
+                'ticket_id' => $id, 'amount' => $adv, 'paid_on' => $data['ticket_date'],
+                'method' => 'cash', 'note' => $paid ? 'Paid in full' : 'Advance',
+                'created_by' => AuthContext::id(), 'created_at' => $now,
+            ]);
+        }
+        $db->transComplete();
+        if (! $db->transStatus()) {
+            return $this->fail('Could not save ticket.', 500);
+        }
         Audit::log('create', 'ticket', $id, null, $data);
-        return $this->ok($this->find($id), 'Ticket created.', [], 201);
+        return $this->ok(TicketService::detail($id), $paid ? 'Ticket created and marked as paid.' : 'Ticket created.', [], 201);
     }
 
     public function update($id = null)
     {
-        $old = $this->find((int) $id);
+        $old = TicketService::find((int) $id);
         if (! $old) {
             return $this->fail('Ticket not found.', 404);
         }
-        [$data, $err] = $this->validated($this->input(), (int) $id);
+        if ($old['status'] === 'paid') {
+            return $this->fail('This ticket is fully paid and locked. It cannot be edited.', 423);
+        }
+        [$data, $err] = $this->validated($this->input(), (int) $id, $old);
         if ($err) {
             return $this->fail('Validation failed.', 422, $err);
         }
+        // advance is owned by ticket_payments; balance/status follow the (possibly new) total in ONE statement
+        $paidSoFar = (float) $old['advance_amount'];
+        $bal       = round((float) $data['total_amount'] - $paidSoFar, 2);
+        $data['advance_amount'] = $paidSoFar;
+        $data['balance_amount'] = $bal;
+        $data['status']         = $bal <= 0 ? 'paid' : 'open';
+        $data['closed_at']      = $bal <= 0 ? date('Y-m-d H:i:s') : null;
         $data += ['updated_by' => AuthContext::id(), 'updated_at' => date('Y-m-d H:i:s')];
-        db_connect()->table('tickets')->where('id', $id)->update($data);
+        $db = db_connect();
+        $db->transStart();
+        $db->query('SELECT id FROM tickets WHERE id = ? FOR UPDATE', [(int) $id]);
+        $db->table('tickets')->where('id', $id)->update($data);
+        $db->transComplete();
+        if (! $db->transStatus()) {
+            return $this->fail('Could not update ticket.', 500);
+        }
         Audit::log('update', 'ticket', (int) $id, $old, $data);
-        return $this->ok($this->find((int) $id), 'Ticket updated.');
+        return $this->ok(TicketService::detail((int) $id), 'Ticket updated.');
     }
 
     public function delete($id = null)
     {
-        $old = $this->find((int) $id);
+        $old = TicketService::find((int) $id);
         if (! $old) {
             return $this->fail('Ticket not found.', 404);
         }
@@ -100,13 +143,8 @@ class Tickets extends ApiController
         return $this->ok(null, 'Ticket deleted.');
     }
 
-    private function find(int $id): ?array
-    {
-        return db_connect()->table('tickets')->select(self::SELECT)->where('id', $id)->where('deleted_at', null)->get()->getRowArray() ?: null;
-    }
-
     /** @return array{0: array, 1: array} [clean data, errors] */
-    private function validated(array $in, ?int $id = null): array
+    private function validated(array $in, ?int $id = null, ?array $existing = null): array
     {
         $in = [
             'name'           => trim((string) ($in['name'] ?? '')),
@@ -147,6 +185,9 @@ class Tickets extends ApiController
         }
         if (! isset($errors['advance_amount']) && ! isset($errors['total_amount']) && (float) $in['advance_amount'] > (float) $in['total_amount']) {
             $errors['advance_amount'] = 'Advance cannot be more than total amount.';
+        }
+        if ($existing && ! isset($errors['total_amount']) && (float) $in['total_amount'] < (float) $existing['advance_amount']) {
+            $errors['total_amount'] = 'Total cannot be less than the amount already paid (Rs. ' . number_format((float) $existing['advance_amount'], 2) . ').';
         }
         if ($errors) {
             return [[], $errors];

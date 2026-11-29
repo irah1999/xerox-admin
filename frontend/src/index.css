@@ -58,3 +58,12 @@ button:not(:disabled), [role="button"] { cursor: pointer; }
 .swiper-pagination-bullet { background: #fff !important; opacity: 0.6; }
 .swiper-pagination-bullet-active { opacity: 1; }
 .swiper-button-next, .swiper-button-prev { color: #fff !important; --swiper-navigation-size: 24px; }
+
+/* ---- Receipt printing: hide the app, show only the receipt ---- */
+.print-root { display: none; }
+@media print {
+  @page { margin: 12mm; }
+  body { background: #fff !important; }
+  #root { display: none !important; }
+  .print-root { display: block !important; color: #000; background: #fff; }
+}

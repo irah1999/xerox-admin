@@ -45,13 +45,15 @@ export default function ReportsPage() {
 
   const t = data?.meta.totals
   const cols: Column<Ticket>[] = [
+    { key: 'c', header: 'Ticket ID', render: (r) => <span className="font-mono text-xs">{r.ticket_code}</span> },
     { key: 'd', header: 'Date', render: (r) => fmtDate(r.ticket_date) },
     { key: 'n', header: 'Name', render: (r) => r.name },
     { key: 'm', header: 'Mobile', render: (r) => r.mobile_no },
     { key: 'a', header: 'Application No', render: (r) => r.application_no },
     { key: 't', header: 'Total', className: 'text-right', render: (r) => inr(r.total_amount) },
-    { key: 'ad', header: 'Advance', className: 'text-right', render: (r) => inr(r.advance_amount) },
+    { key: 'ad', header: 'Paid', className: 'text-right', render: (r) => inr(r.advance_amount) },
     { key: 'b', header: 'Balance', className: 'text-right', render: (r) => inr(r.balance_amount) },
+    { key: 's', header: 'Status', render: (r) => (r.status === 'paid' ? 'Paid' : 'Pending') },
   ]
 
   return (
@@ -71,7 +73,7 @@ export default function ReportsPage() {
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        {[['Total', t?.total], ['Advance', t?.advance], ['Balance', t?.balance]].map(([l, v]) => (
+        {[['Total', t?.total], ['Paid', t?.advance], ['Balance', t?.balance]].map(([l, v]) => (
           <Card key={l as string} className="p-4"><p className="text-xs uppercase tracking-wide text-muted">{l}</p><p className="mt-1 text-2xl font-semibold">{inr(Number(v ?? 0))}</p></Card>
         ))}
       </div>

@@ -20,11 +20,12 @@ const schema = z.object({
   advance_amount: money('Advance', 0).or(z.literal('')),
   address: z.string().max(250, 'Max 250 characters'),
   ticket_date: z.string().min(1, 'Date is required'),
+  paid_full: z.boolean(),
 }).refine((d) => Number(d.advance_amount || 0) <= Number(d.total_amount || 0), { path: ['advance_amount'], message: 'Advance cannot exceed total' })
 
 export type TicketValues = z.infer<typeof schema>
 
-const empty = (): TicketValues => ({ name: '', mobile_no: '', application_no: '', total_amount: '', advance_amount: '', address: '', ticket_date: ymd() })
+const empty = (): TicketValues => ({ name: '', mobile_no: '', application_no: '', total_amount: '', advance_amount: '', address: '', ticket_date: ymd(), paid_full: false })
 
 function Rs({ children }: { children: React.ReactNode }) {
   return (
@@ -46,7 +47,7 @@ export default function TicketForm({ open, ticket, onClose, onSubmit, serverErro
     reset(ticket ? {
       name: ticket.name, mobile_no: ticket.mobile_no, application_no: ticket.application_no,
       total_amount: String(Number(ticket.total_amount)), advance_amount: String(Number(ticket.advance_amount)),
-      address: ticket.address ?? '', ticket_date: ticket.ticket_date,
+      address: ticket.address ?? '', ticket_date: ticket.ticket_date, paid_full: false,
     } : empty())
   }, [open, ticket, reset])
 
@@ -55,7 +56,8 @@ export default function TicketForm({ open, ticket, onClose, onSubmit, serverErro
   }, [serverErrors, setError])
 
   const total = Number(watch('total_amount') || 0)
-  const adv = Number(watch('advance_amount') || 0)
+  const paidFull = watch('paid_full')
+  const adv = paidFull ? total : Number(watch('advance_amount') || 0)
   const balance = Math.max(0, total - adv)
 
   const digits = (f: 'mobile_no', max: number) => ({
@@ -75,13 +77,23 @@ export default function TicketForm({ open, ticket, onClose, onSubmit, serverErro
 
   return (
     <Modal open={open} onClose={onClose} title={ticket ? 'Edit Ticket' : 'Add Ticket'} wide>
-      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2" noValidate>
+      <form onSubmit={handleSubmit((v) => onSubmit(v.paid_full ? { ...v, advance_amount: v.total_amount } : v))} className="grid gap-4 sm:grid-cols-2" noValidate>
         <Field label="Name" required error={errors.name?.message}><Input maxLength={25} {...register('name')} /></Field>
         <Field label="Mobile No" required error={errors.mobile_no?.message}><Input inputMode="numeric" maxLength={10} placeholder="10 digit number" {...digits('mobile_no', 10)} /></Field>
         <Field label="Application No" required error={errors.application_no?.message}><Input maxLength={52} {...register('application_no')} /></Field>
         <Field label="Date" required error={errors.ticket_date?.message}><Input type="date" {...register('ticket_date')} /></Field>
         <Field label="Total amount" required error={errors.total_amount?.message}><Rs><Input inputMode="decimal" className="pl-11" {...amount('total_amount')} /></Rs></Field>
-        <Field label="Advance amount" error={errors.advance_amount?.message}><Rs><Input inputMode="decimal" className="pl-11" {...amount('advance_amount')} /></Rs></Field>
+        <Field label={ticket ? 'Paid so far' : 'Advance amount'} error={errors.advance_amount?.message} hint={ticket ? 'use History to add payments' : undefined}>
+          <Rs>{ticket || paidFull
+            ? <Input readOnly tabIndex={-1} className="pl-11" value={paidFull ? String(total || '') : watch('advance_amount')} />
+            : <Input inputMode="decimal" className="pl-11" {...amount('advance_amount')} />}</Rs>
+        </Field>
+        {!ticket && (
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" className="size-4 accent-[var(--primary)]" {...register('paid_full')} />
+            Customer paid the full amount now (ticket is marked <b>Paid</b> and locked)
+          </label>
+        )}
         <Field label="Balance amount" hint="auto"><Rs><Input readOnly className="pl-11" value={balance.toFixed(2)} tabIndex={-1} /></Rs></Field>
         <div className="sm:col-span-2">
           <Field label="Address" error={errors.address?.message} hint={`${watch('address')?.length ?? 0}/250`}>
