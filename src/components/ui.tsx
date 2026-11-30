@@ -202,6 +202,7 @@ export function DataTable<T extends { id: number | string }>({
   sort,
   order,
   onSort,
+  onRowClick,
   page,
   pages,
   total,
@@ -216,6 +217,7 @@ export function DataTable<T extends { id: number | string }>({
   sort?: string
   order?: 'asc' | 'desc'
   onSort?: (k: string) => void
+  onRowClick?: (r: T) => void
   page: number
   pages: number
   total: number
@@ -263,7 +265,12 @@ export function DataTable<T extends { id: number | string }>({
               : rows.map((r) => (
                   <tr
                     key={r.id}
-                    className={cn('border-t border-border hover:bg-accent/50', loading && 'opacity-60')}
+                    onClick={onRowClick ? () => onRowClick(r) : undefined}
+                    className={cn(
+                      'border-t border-border hover:bg-accent/50',
+                      onRowClick && 'cursor-pointer',
+                      loading && 'opacity-60',
+                    )}
                   >
                     {columns.map((c) => (
                       <td key={c.key} className={cn('px-4 py-3 align-middle', c.className)}>

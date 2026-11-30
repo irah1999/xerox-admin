@@ -97,7 +97,7 @@ export default function ReportsClient() {
     { key: 'br', header: 'Branch', render: (r) => r.branch_name || '-' },
     { key: 'n', header: 'Name', render: (r) => r.name },
     { key: 'm', header: 'Mobile', render: (r) => r.mobile_no },
-    { key: 'a', header: 'Application No', render: (r) => r.application_no },
+    { key: 'a', header: 'Application No', render: (r) => r.application_no || '-' },
     { key: 't', header: 'Total', className: 'text-right', render: (r) => inr(r.total_amount) },
     { key: 'ad', header: 'Paid', className: 'text-right', render: (r) => inr(r.advance_amount) },
     { key: 'b', header: 'Balance', className: 'text-right', render: (r) => inr(r.balance_amount) },

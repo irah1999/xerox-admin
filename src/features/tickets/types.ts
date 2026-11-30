@@ -5,7 +5,7 @@ export type Ticket = {
   ticket_code: string
   name: string
   mobile_no: string
-  application_no: string
+  application_no: string | null
   branch_id: number | null
   branch_name: string | null
   drive_link: string | null
@@ -13,6 +13,7 @@ export type Ticket = {
   advance_amount: number | string
   balance_amount: number | string
   address: string | null
+  enquiry: string | null
   ticket_date: string
   status: TicketStatus
   closed_at: string | null

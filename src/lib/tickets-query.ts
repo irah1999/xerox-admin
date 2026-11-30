@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { validDate } from '@/lib/admin-guard'
 
 export const TICKET_SELECT =
-  'id, ticket_code, name, mobile_no, application_no, branch_id, drive_link, total_amount, advance_amount, balance_amount, address, ticket_date, status, closed_at, created_at, updated_at, branch:branches(name)'
+  'id, ticket_code, name, mobile_no, application_no, branch_id, drive_link, total_amount, advance_amount, balance_amount, address, enquiry, ticket_date, status, closed_at, created_at, updated_at, branch:branches(name)'
 
 export const TICKET_SORT_COLS = new Set([
   'id',
@@ -23,13 +23,14 @@ export type DbTicketRow = {
   ticket_code: string
   name: string
   mobile_no: string
-  application_no: string
+  application_no: string | null
   branch_id: number | null
   drive_link: string | null
   total_amount: number | string
   advance_amount: number | string
   balance_amount: number | string
   address: string | null
+  enquiry: string | null
   ticket_date: string
   status: string
   closed_at: string | null
@@ -69,7 +70,7 @@ export function buildFilteredTicketsQuery(
   const search = (sp.get('search') ?? '').trim().replace(/[,%()]/g, '')
   if (search) {
     q = q.or(
-      `name.ilike.%${search}%,mobile_no.ilike.%${search}%,application_no.ilike.%${search}%,ticket_code.ilike.%${search}%`,
+      `name.ilike.%${search}%,mobile_no.ilike.%${search}%,application_no.ilike.%${search}%,ticket_code.ilike.%${search}%,enquiry.ilike.%${search}%`,
     )
   }
 
@@ -118,6 +119,7 @@ export function validateTicketPayload(body: Record<string, unknown>) {
   const rawAdv = String(body.advance_amount ?? '').trim()
   const advanceStr = rawAdv === '' ? '0' : rawAdv
   const address = String(body.address ?? '').trim()
+  const enquiry = String(body.enquiry ?? '').trim()
   const ticket_date = String(body.ticket_date ?? '').trim() || new Date().toISOString().slice(0, 10)
   const rawBranch = String(body.branch_id ?? '').trim()
   const drive_link = String(body.drive_link ?? '').trim()
@@ -133,10 +135,11 @@ export function validateTicketPayload(body: Record<string, unknown>) {
     errors.mobile_no = 'Enter a valid 10 digit Indian mobile number.'
   }
 
-  if (!application_no) errors.application_no = 'Application number is required.'
-  else if (application_no.length > 52) errors.application_no = 'At most 52 characters.'
-  else if (!/^[A-Za-z0-9\-/\\_.]+$/.test(application_no)) {
-    errors.application_no = 'Only letters, numbers and - / \\ _ . are allowed.'
+  if (application_no !== '') {
+    if (application_no.length > 52) errors.application_no = 'At most 52 characters.'
+    else if (!/^[A-Za-z0-9\-/\\_.]+$/.test(application_no)) {
+      errors.application_no = 'Only letters, numbers and - / \\ _ . are allowed.'
+    }
   }
 
   let branch_id: number | null = null
@@ -183,6 +186,10 @@ export function validateTicketPayload(body: Record<string, unknown>) {
     errors.address = 'Address can be at most 250 characters.'
   }
 
+  if (enquiry.length > 500) {
+    errors.enquiry = 'Enquiry can be at most 500 characters.'
+  }
+
   if (!validDate(ticket_date)) {
     errors.ticket_date = 'Enter a valid date.'
   }
@@ -192,12 +199,13 @@ export function validateTicketPayload(body: Record<string, unknown>) {
     clean: {
       name,
       mobile_no,
-      application_no,
+      application_no: application_no || null,
       branch_id,
       drive_link: drive_link || null,
       total_amount: Math.round(totalNum * 100) / 100,
       advance_amount: Math.round(advNum * 100) / 100,
       address: address || null,
+      enquiry: enquiry || null,
       ticket_date,
     },
   }
