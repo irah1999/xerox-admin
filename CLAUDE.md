@@ -1,26 +1,19 @@
-# CLAUDE.md (common for frontend + backend)
+# CLAUDE.md
 
-Project: Xerox Admin & Job Announcements Portal. Full spec: [PLAN.md](PLAN.md) (single source of truth, keep it updated).
+Project: Xerox Admin & Job Announcements Portal (`master` branch: Next.js 16 + Supabase).
 
-## Repo / branch layout
-- `develop` (this branch): monorepo. `backend/` = CodeIgniter 4 API, `frontend/` = React + Vite + Tailwind, `database/schema.sql`, `deploy/`, `scripts/`.
-- `main-backend`: only the contents of `backend/` (CI4 files at repo root).
-- `main-frontend`: only the contents of `frontend/` (Vite/React files at repo root).
-- `main`: build output only (frontend dist + `api/` backend prod build + `.htaccess`). Never edit by hand; generate with `scripts/build.sh`.
-- Sync split branches from develop: `git subtree split -P backend -b main-backend` / `-P frontend -b main-frontend` (then push).
+## Stack & Layout
+- Next.js 16 App Router (`src/app/`), React 19, TypeScript (strict), Tailwind CSS v4, TanStack Query v5, React Hook Form + Zod v4.
+- Supabase: PostgreSQL + Row Level Security (RLS) + Supabase Auth (`@supabase/ssr`) + Supabase Storage (`announcements` bucket).
+- Protected admin routes: `src/proxy.ts` (`getClaims()`) + `src/app/admin/(protected)/layout.tsx` (`requireAdmin()` via `getUser()` + `public.admins`) + per-route `requireAdmin()` in `src/app/api/admin/**`.
+
+## Commands
+- `npm run dev` — local dev server on `:3000`
+- `npm run typecheck` — `tsc --noEmit`
+- `npm run lint` — `oxlint`
+- `npm run build` — production Next.js build
 
 ## Conventions
-- Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`).
-- Never commit `.env`, `vendor/`, `node_modules/`, uploads.
-- API envelope: `{ success, data, meta, message, errors }`, base `/api/v1`.
-- DB: MySQL 8, database `sample-admin`, schema only via `database/schema.sql`.
-
-## Backend (backend/)
-- PHP 8.2+, CodeIgniter 4. Thin controllers in `app/Controllers/Api/{Admin,Public}`, helpers in `app/Libraries`, filters in `app/Filters`.
-- Run: `composer install && cp .env.example .env && php spark serve` (port 8080). Use `127.0.0.1` as DB host in `.env` when not using the default socket.
-- Always validate server-side, whitelist sort columns, use Query Builder only, bump `CacheVersion` on public-data changes.
-
-## Frontend (frontend/)
-- React 19 + TS (strict, `erasableSyntaxOnly`, `import type`), Vite 8, Tailwind 4, TanStack Query, RHF + Zod.
-- Run: `npm install && npm run dev` (port 5173, `/api` proxied to :8080). Check: `npx tsc -p tsconfig.app.json --noEmit && npm run build`.
-- Theme tokens are CSS variables in `src/index.css`; use semantic classes (`bg-card`, `text-muted`, ...).
+- Never commit `.env.local` or database passwords.
+- Always enforce server-side validation and RLS (`SECURITY INVOKER` RPCs for multi-step transactions).
+- Theme tokens live in `src/app/globals.css`; use semantic classes (`bg-card`, `text-muted`, etc.).

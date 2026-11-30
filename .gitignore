@@ -1,6 +1,12 @@
 node_modules/
+.next/
+out/
+build/
 .env
+.env*.local
 release/
 *.log
 .DS_Store
 .gstack/
+next-env.d.ts
+*.tsbuildinfo
