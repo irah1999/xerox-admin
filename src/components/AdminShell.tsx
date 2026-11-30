@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ExternalLink,
   GitBranch,
+  GraduationCap,
   Layers,
   LogOut,
   Megaphone,
@@ -18,8 +19,8 @@ import {
   Sun,
   Ticket,
   User,
+  Wallet,
 } from 'lucide-react'
-import { useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useTheme, type Theme } from '@/lib/theme'
 import { cn, fmtDateTime } from '@/lib/utils'
@@ -31,14 +32,19 @@ export type AdminProfile = {
   last_login_at: string | null
 }
 
-const NAV = [
+const TOP_NAV = [
   { to: '/admin/tickets', label: 'Tickets', icon: Ticket },
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
-  { to: '/admin/reports', label: 'Report', icon: BarChart3 },
-  { to: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 
 const MASTER_NAV = [{ to: '/admin/master/branches', label: 'Branch', icon: GitBranch }]
+
+const BOTTOM_NAV = [
+  { to: '/admin/reports', label: 'Report', icon: BarChart3 },
+  { to: '/admin/income-outcome', label: 'IN/OUT Come', icon: Wallet },
+  { to: '/admin/exam', label: 'Exam', icon: GraduationCap },
+  { to: '/admin/settings', label: 'Settings', icon: Settings },
+]
 
 function ThemeToggle() {
   const { theme, setTheme } = useTheme()
@@ -100,7 +106,7 @@ export default function AdminShell({
 
   const title =
     MASTER_NAV.find((n) => pathname.startsWith(n.to))?.label ??
-    NAV.find((n) => pathname.startsWith(n.to))?.label ??
+    [...TOP_NAV, ...BOTTOM_NAV].find((n) => pathname.startsWith(n.to))?.label ??
     'Admin'
 
   return (
@@ -119,7 +125,7 @@ export default function AdminShell({
           Xerox Admin
         </div>
         <nav className="space-y-1 p-3">
-          {NAV.slice(0, 2).map(({ to, label, icon: I }) => {
+          {TOP_NAV.map(({ to, label, icon: I }) => {
             const isActive = pathname.startsWith(to)
             return (
               <Link
@@ -177,7 +183,7 @@ export default function AdminShell({
             )}
           </div>
 
-          {NAV.slice(2).map(({ to, label, icon: I }) => {
+          {BOTTOM_NAV.map(({ to, label, icon: I }) => {
             const isActive = pathname.startsWith(to)
             return (
               <Link

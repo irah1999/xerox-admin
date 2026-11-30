@@ -144,17 +144,15 @@ export default function PaymentsModal({
                     <td className="px-3 py-2 text-right font-medium">{inr(p.amount)}</td>
                     <td className="px-3 py-2 text-right text-muted">{inr(p.balanceAfter)}</td>
                     <td className="px-3 py-2 text-right">
-                      {open && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-danger"
-                          aria-label="Remove payment"
-                          onClick={() => setDel(p)}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-danger"
+                        aria-label="Remove payment"
+                        onClick={() => setDel(p)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -250,7 +248,7 @@ export default function PaymentsModal({
             )
           ) : (
             <p className="flex items-center gap-2 rounded-lg bg-success/10 p-3 text-sm text-success">
-              <Lock className="size-4" /> Fully paid. This ticket is closed and locked.
+              <Lock className="size-4" /> Fully paid. Ticket is marked Paid.
             </p>
           )}
         </div>

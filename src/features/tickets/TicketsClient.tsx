@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye, History, Lock, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Eye, History, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, Card, ConfirmDialog, DataTable, Input, Select, type Column } from '@/components/ui'
 import type { BranchOption } from '@/features/master/branches/types'
@@ -10,6 +10,7 @@ import { apiErrors, apiFetch } from '@/lib/api-client'
 import { useDebounce } from '@/lib/useDebounce'
 import { cn, fmtDate, inr } from '@/lib/utils'
 import PaymentsModal from './PaymentsModal'
+import TicketDetailModal from './TicketDetailModal'
 import TicketForm, { type TicketValues } from './TicketForm'
 import TicketView from './TicketView'
 import type { Ticket } from './types'
@@ -25,6 +26,11 @@ function DriveIcon() {
       <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00" />
     </svg>
   )
+}
+
+const truncate30 = (s?: string | null) => {
+  if (!s) return '-'
+  return s.length > 30 ? `${s.slice(0, 30)}...` : s
 }
 
 export default function TicketsClient() {
@@ -48,6 +54,7 @@ export default function TicketsClient() {
   const [del, setDel] = useState<Ticket | null>(null)
   const [viewId, setViewId] = useState<number | null>(null)
   const [histId, setHistId] = useState<number | null>(null)
+  const [detailId, setDetailId] = useState<number | null>(null)
   const q = useDebounce(search, 400)
 
   const { data: branchesRes } = useQuery({
@@ -152,7 +159,12 @@ export default function TicketsClient() {
       key: 'application_no',
       header: 'Application No',
       sortable: true,
-      render: (r) => r.application_no,
+      render: (r) => r.application_no || '-',
+    },
+    {
+      key: 'enquiry',
+      header: 'Enquiry',
+      render: (r) => <span className="text-muted">{truncate30(r.enquiry)}</span>,
     },
     {
       key: 'drive_link',
@@ -166,6 +178,7 @@ export default function TicketsClient() {
             rel="noopener noreferrer"
             aria-label="Open Drive link"
             title={r.drive_link}
+            onClick={(e) => e.stopPropagation()}
             className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-accent"
           >
             <DriveIcon />
@@ -215,7 +228,7 @@ export default function TicketsClient() {
       header: '',
       className: 'text-right',
       render: (r) => (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <Button
             size="sm"
             variant="ghost"
@@ -234,37 +247,24 @@ export default function TicketsClient() {
           >
             <History className="size-4" />
           </Button>
-          {r.status === 'paid' ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled
-              aria-label="Locked"
-              title="Paid tickets are locked"
-            >
-              <Lock className="size-4" />
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label="Edit"
-              title="Edit"
-              onClick={() => {
-                setEditing(r)
-                setErrs({})
-                setFormOpen(true)
-              }}
-            >
-              <Pencil className="size-4" />
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Edit"
+            title="Edit"
+            onClick={() => {
+              setEditing(r)
+              setErrs({})
+              setFormOpen(true)
+            }}
+          >
+            <Pencil className="size-4" />
+          </Button>
           <Button
             size="sm"
             variant="ghost"
             aria-label="Delete"
-            title={r.status === 'paid' ? 'Paid tickets cannot be deleted' : 'Delete'}
-            disabled={r.status === 'paid'}
+            title="Delete"
             className="text-danger"
             onClick={() => setDel(r)}
           >
@@ -282,7 +282,7 @@ export default function TicketsClient() {
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <Input
             className="pl-9"
-            placeholder="Search ID, name, mobile, application no"
+            placeholder="Search ID, name, mobile, application no, enquiry"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
@@ -362,6 +362,7 @@ export default function TicketsClient() {
         sort={sort}
         order={order}
         onSort={toggleSort}
+        onRowClick={(r) => setDetailId(r.id)}
         page={page}
         pages={data?.meta.pages ?? 1}
         total={data?.meta.total ?? 0}
@@ -373,6 +374,12 @@ export default function TicketsClient() {
         }}
       />
 
+      <TicketDetailModal
+        ticketId={detailId}
+        onClose={() => setDetailId(null)}
+        onPrint={(id) => setViewId(id)}
+        onHistory={(id) => setHistId(id)}
+      />
       <TicketView ticketId={viewId} onClose={() => setViewId(null)} />
       <PaymentsModal ticketId={histId} onClose={() => setHistId(null)} />
       <TicketForm
@@ -385,7 +392,7 @@ export default function TicketsClient() {
       <ConfirmDialog
         open={!!del}
         title="Delete ticket"
-        message={`Delete ticket for ${del?.name} (${del?.application_no})? This cannot be undone.`}
+        message={`Delete ticket for ${del?.name}${del?.application_no ? ` (${del.application_no})` : ''}? This cannot be undone.`}
         loading={remove.isPending}
         onConfirm={() => del && remove.mutate(del.id)}
         onClose={() => setDel(null)}

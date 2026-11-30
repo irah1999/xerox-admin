@@ -26,7 +26,11 @@ const schema = z
     mobile_no: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10 digit mobile number'),
     application_no: z
       .string()
-      .regex(/^[A-Za-z0-9\-/\\_.]{1,52}$/, 'Letters, numbers and - / \\ _ . only (max 52)'),
+      .trim()
+      .refine(
+        (v) => v === '' || /^[A-Za-z0-9\-/\\_.]{1,52}$/.test(v),
+        'Letters, numbers and - / \\ _ . only (max 52)',
+      ),
     branch_id: z.string(),
     drive_link: z
       .string()
@@ -44,6 +48,7 @@ const schema = z
     total_amount: optionalMoney('Total'),
     advance_amount: optionalMoney('Advance'),
     address: z.string().max(250, 'Max 250 characters'),
+    enquiry: z.string().max(500, 'Max 500 characters'),
     ticket_date: z.string().min(1, 'Date is required'),
     paid_full: z.boolean(),
   })
@@ -67,6 +72,7 @@ const empty = (): TicketValues => ({
   total_amount: '',
   advance_amount: '',
   address: '',
+  enquiry: '',
   ticket_date: ymd(),
   paid_full: false,
 })
@@ -119,13 +125,14 @@ export default function TicketForm({
         ? {
             name: ticket.name,
             mobile_no: ticket.mobile_no,
-            application_no: ticket.application_no,
+            application_no: ticket.application_no ?? '',
             branch_id: ticket.branch_id ? String(ticket.branch_id) : '',
             drive_link: ticket.drive_link ?? '',
             total_amount: Number(ticket.total_amount) > 0 ? String(Number(ticket.total_amount)) : '',
             advance_amount:
               Number(ticket.advance_amount) > 0 ? String(Number(ticket.advance_amount)) : '',
             address: ticket.address ?? '',
+            enquiry: ticket.enquiry ?? '',
             ticket_date: ticket.ticket_date,
             paid_full: false,
           }
@@ -189,7 +196,7 @@ export default function TicketForm({
             {...digits('mobile_no', 10)}
           />
         </Field>
-        <Field label="Application No" required error={errors.application_no?.message}>
+        <Field label="Application No" error={errors.application_no?.message} hint="optional">
           <Input maxLength={52} {...register('application_no')} />
         </Field>
         <Field label="Branch" error={errors.branch_id?.message}>
@@ -223,7 +230,7 @@ export default function TicketForm({
         <Field
           label={ticket ? 'Paid so far' : 'Advance amount'}
           error={errors.advance_amount?.message}
-          hint={ticket ? 'use History to add payments' : undefined}
+          hint={ticket ? 'use History to add/remove payments' : undefined}
         >
           <Rs>
             {ticket || paidFull ? (
@@ -256,7 +263,7 @@ export default function TicketForm({
               className="size-4 accent-[var(--primary)] disabled:opacity-50"
               {...register('paid_full')}
             />
-            Customer paid the full amount now (ticket is marked <b>Paid</b> and locked)
+            Customer paid the full amount now (ticket is marked <b>Paid</b>)
           </label>
         )}
         <div className="sm:col-span-2">
@@ -279,7 +286,21 @@ export default function TicketForm({
             error={errors.address?.message}
             hint={`${watch('address')?.length ?? 0}/250`}
           >
-            <Textarea maxLength={250} rows={3} {...register('address')} />
+            <Textarea maxLength={250} rows={2} {...register('address')} />
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Field
+            label="Enquiry"
+            error={errors.enquiry?.message}
+            hint={`${watch('enquiry')?.length ?? 0}/500`}
+          >
+            <Textarea
+              maxLength={500}
+              rows={3}
+              placeholder="Customer enquiry / notes (optional)"
+              {...register('enquiry')}
+            />
           </Field>
         </div>
         <div className="flex justify-end gap-2 sm:col-span-2">
