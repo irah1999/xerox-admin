@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Eye, History, Lock, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button, Card, ConfirmDialog, DataTable, Input, Select, type Column } from '@/components/ui'
+import type { BranchOption } from '@/features/master/branches/types'
 import { apiErrors, apiFetch } from '@/lib/api-client'
 import { useDebounce } from '@/lib/useDebounce'
 import { cn, fmtDate, inr } from '@/lib/utils'
@@ -12,6 +13,19 @@ import PaymentsModal from './PaymentsModal'
 import TicketForm, { type TicketValues } from './TicketForm'
 import TicketView from './TicketView'
 import type { Ticket } from './types'
+
+function DriveIcon() {
+  return (
+    <svg viewBox="0 0 87.3 78" className="size-4" aria-hidden="true">
+      <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da" />
+      <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47" />
+      <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335" />
+      <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d" />
+      <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc" />
+      <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00" />
+    </svg>
+  )
+}
 
 export default function TicketsClient() {
   const qc = useQueryClient()
@@ -23,7 +37,7 @@ export default function TicketsClient() {
   const [f, setF] = useState({
     date_from: '',
     date_to: '',
-    balance: '',
+    branch_id: '',
     status: '',
     min: '',
     max: '',
@@ -36,6 +50,11 @@ export default function TicketsClient() {
   const [histId, setHistId] = useState<number | null>(null)
   const q = useDebounce(search, 400)
 
+  const { data: branchesRes } = useQuery({
+    queryKey: ['branch-options', 'all'],
+    queryFn: () => apiFetch<BranchOption[]>('/branches?all=1'),
+  })
+
   const sp = new URLSearchParams({
     page: String(page),
     limit: String(limit),
@@ -44,7 +63,7 @@ export default function TicketsClient() {
     ...(q ? { search: q } : {}),
     ...(f.date_from ? { date_from: f.date_from } : {}),
     ...(f.date_to ? { date_to: f.date_to } : {}),
-    ...(f.balance ? { balance: f.balance } : {}),
+    ...(f.branch_id ? { branch_id: f.branch_id } : {}),
     ...(f.status ? { status: f.status } : {}),
     ...(f.min ? { min: f.min } : {}),
     ...(f.max ? { max: f.max } : {}),
@@ -118,6 +137,11 @@ export default function TicketsClient() {
     },
     { key: 'ticket_date', header: 'Date', sortable: true, render: (r) => fmtDate(r.ticket_date) },
     {
+      key: 'branch_name',
+      header: 'Branch',
+      render: (r) => <span className="text-muted">{r.branch_name || '-'}</span>,
+    },
+    {
       key: 'name',
       header: 'Name',
       sortable: true,
@@ -131,11 +155,31 @@ export default function TicketsClient() {
       render: (r) => r.application_no,
     },
     {
+      key: 'drive_link',
+      header: 'Drive',
+      className: 'text-center',
+      render: (r) =>
+        r.drive_link ? (
+          <a
+            href={r.drive_link}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open Drive link"
+            title={r.drive_link}
+            className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-accent"
+          >
+            <DriveIcon />
+          </a>
+        ) : (
+          <span className="text-muted">-</span>
+        ),
+    },
+    {
       key: 'total_amount',
       header: 'Total',
       sortable: true,
       className: 'text-right',
-      render: (r) => inr(r.total_amount),
+      render: (r) => (Number(r.total_amount) > 0 ? inr(r.total_amount) : '-'),
     },
     {
       key: 'advance_amount',
@@ -275,19 +319,22 @@ export default function TicketsClient() {
           />
         </label>
         <label className="space-y-1 text-xs text-muted">
+          Branch
+          <Select value={f.branch_id} onChange={(e) => setFilter('branch_id', e.target.value)}>
+            <option value="">All</option>
+            {(branchesRes?.data ?? []).map((b) => (
+              <option key={b.id} value={String(b.id)}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="space-y-1 text-xs text-muted">
           Status
           <Select value={f.status} onChange={(e) => setFilter('status', e.target.value)}>
             <option value="">All</option>
             <option value="open">Pending</option>
             <option value="paid">Paid</option>
-          </Select>
-        </label>
-        <label className="space-y-1 text-xs text-muted">
-          Balance
-          <Select value={f.balance} onChange={(e) => setFilter('balance', e.target.value)}>
-            <option value="">All</option>
-            <option value="pending">Pending</option>
-            <option value="cleared">Cleared</option>
           </Select>
         </label>
         <label className="space-y-1 text-xs text-muted">

@@ -163,6 +163,12 @@ export default function PaymentsModal({
           </div>
 
           {open ? (
+            Number(t.total_amount) <= 0 ? (
+              <p className="rounded-lg border border-border bg-accent/50 p-3 text-sm text-muted">
+                Total amount is not set on this ticket yet. Edit the ticket to enter a total amount
+                before adding payments.
+              </p>
+            ) : (
             <form
               onSubmit={(e) => {
                 e.preventDefault()
@@ -241,6 +247,7 @@ export default function PaymentsModal({
                 </Button>
               </div>
             </form>
+            )
           ) : (
             <p className="flex items-center gap-2 rounded-lg bg-success/10 p-3 text-sm text-success">
               <Lock className="size-4" /> Fully paid. This ticket is closed and locked.

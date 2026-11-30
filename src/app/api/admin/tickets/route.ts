@@ -3,8 +3,10 @@ import { jsonFail, jsonOk, requireAdmin } from '@/lib/admin-guard'
 import {
   buildFilteredTicketsQuery,
   parsePageParams,
+  presentTicket,
   TICKET_SORT_COLS,
   validateTicketPayload,
+  type DbTicketRow,
 } from '@/lib/tickets-query'
 
 export async function GET(request: NextRequest) {
@@ -27,8 +29,9 @@ export async function GET(request: NextRequest) {
 
   if (error) return jsonFail(error.message, 500)
   const total = count ?? 0
+  const rows = ((data ?? []) as unknown as DbTicketRow[]).map((r) => presentTicket(r))
 
-  return jsonOk(data ?? [], '', {
+  return jsonOk(rows, '', {
     page,
     limit,
     total,
@@ -66,9 +69,16 @@ export async function POST(request: NextRequest) {
     p_advance_amount: clean.advance_amount,
     p_address: clean.address,
     p_ticket_date: clean.ticket_date,
+    p_branch_id: clean.branch_id,
+    p_drive_link: clean.drive_link,
   })
 
   if (error || !ticket) {
+    if (error?.message.startsWith('INVALID_BRANCH:')) {
+      return jsonFail('Validation failed.', 422, {
+        branch_id: error.message.replace('INVALID_BRANCH: ', ''),
+      })
+    }
     if (error?.code === '23505') {
       return jsonFail('Validation failed.', 422, {
         application_no: 'This application number already exists.',
@@ -77,7 +87,7 @@ export async function POST(request: NextRequest) {
     return jsonFail(error?.message || 'Could not save ticket.', 500)
   }
 
-  const [{ data: payments }, { data: shopRow }] = await Promise.all([
+  const [{ data: payments }, { data: shopRow }, { data: branchRow }] = await Promise.all([
     ctx.supabase
       .from('ticket_payments')
       .select('id, amount, paid_on, method, note, created_at')
@@ -89,11 +99,19 @@ export async function POST(request: NextRequest) {
       .select('setting_value')
       .eq('setting_key', 'shop_name')
       .maybeSingle(),
+    ticket.branch_id
+      ? ctx.supabase.from('branches').select('name').eq('id', ticket.branch_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ])
 
   const paid = ticket.status === 'paid'
   return jsonOk(
-    { ...ticket, payments: payments ?? [], shop_name: shopRow?.setting_value ?? '' },
+    {
+      ...ticket,
+      branch_name: branchRow?.name ?? null,
+      payments: payments ?? [],
+      shop_name: shopRow?.setting_value ?? '',
+    },
     paid ? 'Ticket created and marked as paid.' : 'Ticket created.',
     {},
     201,

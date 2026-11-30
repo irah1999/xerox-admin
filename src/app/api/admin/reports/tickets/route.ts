@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { jsonFail, jsonOk, requireAdmin, validDate } from '@/lib/admin-guard'
-import { buildFilteredTicketsQuery, parsePageParams } from '@/lib/tickets-query'
+import { buildFilteredTicketsQuery, parsePageParams, presentTicket, type DbTicketRow } from '@/lib/tickets-query'
 
 export async function GET(request: NextRequest) {
   const ctx = await requireAdmin()
@@ -28,8 +28,9 @@ export async function GET(request: NextRequest) {
 
   const total = listRes.count ?? 0
   const sum = Array.isArray(totalsRes.data) ? totalsRes.data[0] : totalsRes.data
+  const rows = ((listRes.data ?? []) as unknown as DbTicketRow[]).map((r) => presentTicket(r))
 
-  return jsonOk(listRes.data ?? [], '', {
+  return jsonOk(rows, '', {
     page,
     limit,
     total,

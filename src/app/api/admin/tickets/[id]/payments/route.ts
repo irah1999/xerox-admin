@@ -76,6 +76,9 @@ export async function POST(
   if (error) {
     if (error.code === 'P0002') return jsonFail('Ticket not found.', 404)
     if (error.message.startsWith('LOCKED:')) return jsonFail(error.message.replace('LOCKED: ', ''), 423)
+    if (error.message.startsWith('NO_TOTAL:')) {
+      return jsonFail('Validation failed.', 422, { amount: error.message.replace('NO_TOTAL: ', '') })
+    }
     if (error.message.startsWith('AMOUNT_EXCEEDS:')) {
       return jsonFail('Validation failed.', 422, { amount: error.message.replace('AMOUNT_EXCEEDS: ', '') })
     }

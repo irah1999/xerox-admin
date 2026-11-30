@@ -1,14 +1,16 @@
 import ExcelJS from 'exceljs'
 import { NextRequest, NextResponse } from 'next/server'
 import { jsonFail, requireAdmin, validDate } from '@/lib/admin-guard'
-import { buildFilteredTicketsQuery } from '@/lib/tickets-query'
+import { buildFilteredTicketsQuery, presentTicket } from '@/lib/tickets-query'
 
 const COLS: Array<{ key: string; header: string; money?: boolean }> = [
   { key: 'ticket_code', header: 'Ticket ID' },
   { key: 'ticket_date', header: 'Date' },
+  { key: 'branch_name', header: 'Branch' },
   { key: 'name', header: 'Name' },
   { key: 'mobile_no', header: 'Mobile No' },
   { key: 'application_no', header: 'Application No' },
+  { key: 'drive_link', header: 'Drive Link' },
   { key: 'status', header: 'Status' },
   { key: 'total_amount', header: 'Total (Rs.)', money: true },
   { key: 'advance_amount', header: 'Paid (Rs.)', money: true },
@@ -47,7 +49,8 @@ async function fetchAllRows(
       .range(from, from + chunkSize - 1)
     if (error) throw new Error(error.message)
     if (!data || data.length === 0) break
-    all.push(...(data as unknown as Array<Record<string, unknown>>))
+    const mapped = (data as unknown as Array<Record<string, unknown>>).map((r) => presentTicket(r))
+    all.push(...mapped)
     if (data.length < chunkSize) break
     from += chunkSize
   }
@@ -117,7 +120,6 @@ export async function GET(request: NextRequest) {
   }
 
   if (format === 'xls') {
-    // SpreadsheetML 2003 XML (opens cleanly in Microsoft Excel & LibreOffice)
     const tot = { total_amount: 0, advance_amount: 0, balance_amount: 0 }
     const bodyRows = rows
       .map((r) => {
@@ -167,7 +169,6 @@ export async function GET(request: NextRequest) {
     })
   }
 
-  // XLSX via ExcelJS
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('Tickets')
   ws.views = [{ state: 'frozen', ySplit: 1 }]

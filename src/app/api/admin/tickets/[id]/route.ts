@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { jsonFail, jsonOk, requireAdmin } from '@/lib/admin-guard'
-import { TICKET_SELECT, validateTicketPayload } from '@/lib/tickets-query'
+import { presentTicket, TICKET_SELECT, validateTicketPayload, type DbTicketRow } from '@/lib/tickets-query'
 
 export async function getTicketDetail(
   supabase: NonNullable<Awaited<ReturnType<typeof requireAdmin>>>['supabase'],
@@ -30,7 +30,7 @@ export async function getTicketDetail(
   ])
 
   return {
-    ...ticket,
+    ...presentTicket(ticket as unknown as DbTicketRow),
     payments: payments ?? [],
     shop_name: shopRow?.setting_value ?? '',
   }
@@ -103,10 +103,17 @@ export async function PUT(
     p_total_amount: clean.total_amount,
     p_address: clean.address,
     p_ticket_date: clean.ticket_date,
+    p_branch_id: clean.branch_id,
+    p_drive_link: clean.drive_link,
   })
 
   if (error) {
     if (error.message.startsWith('LOCKED:')) return jsonFail(error.message.replace('LOCKED: ', ''), 423)
+    if (error.message.startsWith('INVALID_BRANCH:')) {
+      return jsonFail('Validation failed.', 422, {
+        branch_id: error.message.replace('INVALID_BRANCH: ', ''),
+      })
+    }
     if (error.message.startsWith('MIN_TOTAL:')) {
       return jsonFail('Validation failed.', 422, { total_amount: error.message.replace('MIN_TOTAL: ', '') })
     }

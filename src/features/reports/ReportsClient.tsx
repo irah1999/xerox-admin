@@ -94,6 +94,7 @@ export default function ReportsClient() {
       render: (r) => <span className="font-mono text-xs">{r.ticket_code}</span>,
     },
     { key: 'd', header: 'Date', render: (r) => fmtDate(r.ticket_date) },
+    { key: 'br', header: 'Branch', render: (r) => r.branch_name || '-' },
     { key: 'n', header: 'Name', render: (r) => r.name },
     { key: 'm', header: 'Mobile', render: (r) => r.mobile_no },
     { key: 'a', header: 'Application No', render: (r) => r.application_no },

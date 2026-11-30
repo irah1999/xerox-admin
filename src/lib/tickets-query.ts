@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { validDate } from '@/lib/admin-guard'
 
 export const TICKET_SELECT =
-  'id, ticket_code, name, mobile_no, application_no, total_amount, advance_amount, balance_amount, address, ticket_date, status, closed_at, created_at, updated_at'
+  'id, ticket_code, name, mobile_no, application_no, branch_id, drive_link, total_amount, advance_amount, balance_amount, address, ticket_date, status, closed_at, created_at, updated_at, branch:branches(name)'
 
 export const TICKET_SORT_COLS = new Set([
   'id',
@@ -17,6 +17,36 @@ export const TICKET_SORT_COLS = new Set([
   'ticket_date',
   'created_at',
 ])
+
+export type DbTicketRow = {
+  id: number
+  ticket_code: string
+  name: string
+  mobile_no: string
+  application_no: string
+  branch_id: number | null
+  drive_link: string | null
+  total_amount: number | string
+  advance_amount: number | string
+  balance_amount: number | string
+  address: string | null
+  ticket_date: string
+  status: string
+  closed_at: string | null
+  created_at: string
+  updated_at: string
+  branch?: { name: string } | { name: string }[] | null
+}
+
+export function presentTicket<T extends { branch?: { name: string } | { name: string }[] | null }>(
+  row: T,
+) {
+  const b = Array.isArray(row.branch) ? row.branch[0] : row.branch
+  return {
+    ...row,
+    branch_name: b?.name ?? null,
+  }
+}
 
 export function parsePageParams(sp: URLSearchParams): [number, number] {
   const rawLimit = Number(sp.get('limit') ?? 10)
@@ -49,6 +79,11 @@ export function buildFilteredTicketsQuery(
   const to = validDate(sp.get('date_to'))
   if (to) q = q.lte('ticket_date', to)
 
+  const branchId = sp.get('branch_id')
+  if (branchId && /^\d+$/.test(branchId)) {
+    q = q.eq('branch_id', Number(branchId))
+  }
+
   const status = sp.get('status')
   if (status === 'open' || status === 'paid') {
     q = q.eq('status', status)
@@ -78,11 +113,14 @@ export function validateTicketPayload(body: Record<string, unknown>) {
   const name = String(body.name ?? '').trim()
   const mobile_no = String(body.mobile_no ?? '').trim()
   const application_no = String(body.application_no ?? '').trim()
-  const totalStr = String(body.total_amount ?? '').trim()
-  const advRaw = String(body.advance_amount ?? '').trim()
-  const advanceStr = advRaw === '' ? '0' : advRaw
+  const rawTotal = String(body.total_amount ?? '').trim()
+  const totalStr = rawTotal === '' ? '0' : rawTotal
+  const rawAdv = String(body.advance_amount ?? '').trim()
+  const advanceStr = rawAdv === '' ? '0' : rawAdv
   const address = String(body.address ?? '').trim()
   const ticket_date = String(body.ticket_date ?? '').trim() || new Date().toISOString().slice(0, 10)
+  const rawBranch = String(body.branch_id ?? '').trim()
+  const drive_link = String(body.drive_link ?? '').trim()
 
   const errors: Record<string, string> = {}
 
@@ -101,12 +139,32 @@ export function validateTicketPayload(body: Record<string, unknown>) {
     errors.application_no = 'Only letters, numbers and - / \\ _ . are allowed.'
   }
 
+  let branch_id: number | null = null
+  if (rawBranch !== '') {
+    if (!/^\d+$/.test(rawBranch) || Number(rawBranch) <= 0) {
+      errors.branch_id = 'Invalid branch selected.'
+    } else {
+      branch_id = Number(rawBranch)
+    }
+  }
+
+  if (drive_link.length > 500) {
+    errors.drive_link = 'Drive link can be at most 500 characters.'
+  } else if (drive_link !== '') {
+    try {
+      const parsed = new URL(drive_link)
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        errors.drive_link = 'Drive link must start with http:// or https://'
+      }
+    } catch {
+      errors.drive_link = 'Enter a valid Drive URL (https://...).'
+    }
+  }
+
   const totalNum = Number(totalStr)
   if (!/^\d+(\.\d{1,2})?$/.test(totalStr) || isNaN(totalNum)) {
     errors.total_amount = 'Enter a valid amount.'
-  } else if (totalNum <= 0) {
-    errors.total_amount = 'Total must be greater than 0.'
-  } else if (totalNum > 100000) {
+  } else if (totalNum < 0 || totalNum > 100000) {
     errors.total_amount = 'Maximum is 1,00,000.'
   }
 
@@ -135,6 +193,8 @@ export function validateTicketPayload(body: Record<string, unknown>) {
       name,
       mobile_no,
       application_no,
+      branch_id,
+      drive_link: drive_link || null,
       total_amount: Math.round(totalNum * 100) / 100,
       advance_amount: Math.round(advNum * 100) / 100,
       address: address || null,

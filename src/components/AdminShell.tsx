@@ -1,11 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   BarChart3,
+  ChevronDown,
   ExternalLink,
+  GitBranch,
+  Layers,
   LogOut,
   Megaphone,
   Menu,
@@ -16,6 +19,7 @@ import {
   Ticket,
   User,
 } from 'lucide-react'
+import { useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useTheme, type Theme } from '@/lib/theme'
 import { cn, fmtDateTime } from '@/lib/utils'
@@ -33,6 +37,8 @@ const NAV = [
   { to: '/admin/reports', label: 'Report', icon: BarChart3 },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ]
+
+const MASTER_NAV = [{ to: '/admin/master/branches', label: 'Branch', icon: GitBranch }]
 
 function ThemeToggle() {
   const { theme, setTheme } = useTheme()
@@ -73,6 +79,8 @@ export default function AdminShell({
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState(false)
+  const inMaster = pathname.startsWith('/admin/master')
+  const [masterOpen, setMasterOpen] = useState(inMaster)
 
   useEffect(() => {
     const expired = () => {
@@ -90,7 +98,10 @@ export default function AdminShell({
     router.refresh()
   }
 
-  const title = NAV.find((n) => pathname.startsWith(n.to))?.label ?? 'Admin'
+  const title =
+    MASTER_NAV.find((n) => pathname.startsWith(n.to))?.label ??
+    NAV.find((n) => pathname.startsWith(n.to))?.label ??
+    'Admin'
 
   return (
     <div className="min-h-screen lg:flex">
@@ -108,7 +119,7 @@ export default function AdminShell({
           Xerox Admin
         </div>
         <nav className="space-y-1 p-3">
-          {NAV.map(({ to, label, icon: I }) => {
+          {NAV.slice(0, 2).map(({ to, label, icon: I }) => {
             const isActive = pathname.startsWith(to)
             return (
               <Link
@@ -124,6 +135,65 @@ export default function AdminShell({
               </Link>
             )
           })}
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setMasterOpen((v) => !v)}
+              aria-expanded={masterOpen || inMaster}
+              className={cn(
+                'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium',
+                inMaster ? 'bg-accent text-fg' : 'text-muted hover:bg-accent hover:text-fg',
+              )}
+            >
+              <span className="flex items-center gap-3">
+                <Layers className="size-4" /> Master
+              </span>
+              <ChevronDown
+                className={cn('size-4 transition-transform', (masterOpen || inMaster) && 'rotate-180')}
+              />
+            </button>
+            {(masterOpen || inMaster) && (
+              <div className="mt-1 space-y-1 pl-4">
+                {MASTER_NAV.map(({ to, label, icon: I }) => {
+                  const isActive = pathname.startsWith(to)
+                  return (
+                    <Link
+                      key={to}
+                      href={to}
+                      onClick={() => setOpen(false)}
+                      className={cn(
+                        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
+                        isActive
+                          ? 'bg-primary text-primary-fg'
+                          : 'text-muted hover:bg-accent hover:text-fg',
+                      )}
+                    >
+                      <I className="size-4" /> {label}
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {NAV.slice(2).map(({ to, label, icon: I }) => {
+            const isActive = pathname.startsWith(to)
+            return (
+              <Link
+                key={to}
+                href={to}
+                onClick={() => setOpen(false)}
+                className={cn(
+                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium',
+                  isActive ? 'bg-primary text-primary-fg' : 'text-muted hover:bg-accent hover:text-fg',
+                )}
+              >
+                <I className="size-4" /> {label}
+              </Link>
+            )
+          })}
+
           <a
             href="/"
             target="_blank"
