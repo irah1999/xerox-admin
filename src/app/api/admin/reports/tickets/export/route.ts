@@ -16,6 +16,7 @@ const COLS: Array<{ key: string; header: string; money?: boolean }> = [
   { key: 'advance_amount', header: 'Paid (Rs.)', money: true },
   { key: 'balance_amount', header: 'Balance (Rs.)', money: true },
   { key: 'address', header: 'Address' },
+  { key: 'enquiry', header: 'Enquiry' },
 ]
 
 /** Neutralise CSV/Excel formula injection (including tab/CR prefixes). */

@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const { errors, clean } = validateTicketPayload(body)
 
-  if (!errors.application_no) {
+  if (!errors.application_no && clean.application_no) {
     const { count } = await ctx.supabase
       .from('tickets')
       .select('id', { count: 'exact', head: true })
@@ -71,6 +71,7 @@ export async function POST(request: NextRequest) {
     p_ticket_date: clean.ticket_date,
     p_branch_id: clean.branch_id,
     p_drive_link: clean.drive_link,
+    p_enquiry: clean.enquiry,
   })
 
   if (error || !ticket) {

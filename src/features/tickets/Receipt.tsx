@@ -33,7 +33,7 @@ export default function Receipt({
           {[
             ['Customer', t.name],
             ['Mobile', t.mobile_no],
-            ['Application No', t.application_no],
+            ['Application No', t.application_no || '-'],
             ...(t.branch_name ? [['Branch', t.branch_name]] : []),
             ['Address', t.address || '-'],
           ].map(([k, v]) => (

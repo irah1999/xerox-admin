@@ -68,14 +68,11 @@ export async function PUT(
     .maybeSingle()
 
   if (!existing) return jsonFail('Ticket not found.', 404)
-  if (existing.status === 'paid') {
-    return jsonFail('This ticket is fully paid and locked. It cannot be edited.', 423)
-  }
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const { errors, clean } = validateTicketPayload(body)
 
-  if (!errors.application_no) {
+  if (!errors.application_no && clean.application_no) {
     const { count } = await ctx.supabase
       .from('tickets')
       .select('id', { count: 'exact', head: true })
@@ -105,10 +102,10 @@ export async function PUT(
     p_ticket_date: clean.ticket_date,
     p_branch_id: clean.branch_id,
     p_drive_link: clean.drive_link,
+    p_enquiry: clean.enquiry,
   })
 
   if (error) {
-    if (error.message.startsWith('LOCKED:')) return jsonFail(error.message.replace('LOCKED: ', ''), 423)
     if (error.message.startsWith('INVALID_BRANCH:')) {
       return jsonFail('Validation failed.', 422, {
         branch_id: error.message.replace('INVALID_BRANCH: ', ''),
@@ -140,7 +137,6 @@ export async function DELETE(
   const { error } = await ctx.supabase.rpc('soft_delete_ticket', { p_id: id })
   if (error) {
     if (error.code === 'P0002') return jsonFail('Ticket not found.', 404)
-    if (error.message.startsWith('LOCKED:')) return jsonFail(error.message.replace('LOCKED: ', ''), 423)
     return jsonFail(error.message, 500)
   }
 
