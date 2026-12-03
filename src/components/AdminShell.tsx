@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   BarChart3,
+  CalendarDays,
   ChevronDown,
   ExternalLink,
   GitBranch,
@@ -43,6 +44,7 @@ const BOTTOM_NAV = [
   { to: '/admin/reports', label: 'Report', icon: BarChart3 },
   { to: '/admin/income-outcome', label: 'IN/OUT Come', icon: Wallet },
   { to: '/admin/exam', label: 'Exam', icon: GraduationCap },
+  { to: '/admin/activity', label: 'Activity', icon: CalendarDays },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 
