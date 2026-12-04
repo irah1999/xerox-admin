@@ -7,6 +7,7 @@ export type AdminRow = {
   username: string
   name: string
   is_active: boolean
+  is_hidden: boolean
   last_login_at: string | null
 }
 
@@ -47,7 +48,7 @@ export async function requireAdmin() {
 
   const { data: admin } = await supabase
     .from('admins')
-    .select('id, auth_user_id, username, name, is_active, last_login_at')
+    .select('id, auth_user_id, username, name, is_active, is_hidden, last_login_at')
     .eq('auth_user_id', user.id)
     .eq('is_active', true)
     .maybeSingle<AdminRow>()
