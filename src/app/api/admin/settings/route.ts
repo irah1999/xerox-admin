@@ -11,7 +11,8 @@ export async function GET() {
     .maybeSingle()
 
   return jsonOk({
-    username: ctx.admin.username,
+    username: ctx.admin.is_hidden ? '' : ctx.admin.username,
+    is_hidden_user: ctx.admin.is_hidden,
     whatsapp_number: data?.setting_value ?? '',
   })
 }

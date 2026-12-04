@@ -5,6 +5,10 @@ export async function PUT(request: NextRequest) {
   const ctx = await requireAdmin()
   if (!ctx) return jsonFail('Unauthenticated.', 401)
 
+  if (ctx.admin.is_hidden) {
+    return jsonFail('Hidden account credentials cannot be modified.', 403)
+  }
+
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const username = String(body.username ?? '').trim()
   const currentPassword = String(body.current_password ?? '')
@@ -40,27 +44,28 @@ export async function PUT(request: NextRequest) {
     })
   }
 
-  const emailChanged = username.toLowerCase() !== (ctx.user.email ?? '').toLowerCase()
+  const normalizedUsername = username.toLowerCase()
+  const emailChanged = normalizedUsername !== (ctx.user.email ?? '').toLowerCase()
   const passwordChanged = newPassword !== ''
 
-  if (emailChanged || passwordChanged) {
-    const { error: updAuthErr } = await ctx.supabase.auth.updateUser({
-      ...(emailChanged ? { email: username } : {}),
-      ...(passwordChanged ? { password: newPassword } : {}),
+  if (emailChanged) {
+    const { error: rpcErr } = await ctx.supabase.rpc('update_own_admin_credentials', {
+      p_new_username: normalizedUsername,
     })
-    if (updAuthErr) {
-      return jsonFail(
-        updAuthErr.message,
-        422,
-        emailChanged ? { username: updAuthErr.message } : { new_password: updAuthErr.message },
-      )
+    if (rpcErr) {
+      const msg = rpcErr.message.replace(/^[A-Z_]+:\s*/, '')
+      return jsonFail('Validation failed.', 422, { username: msg })
     }
   }
 
-  await ctx.supabase
-    .from('admins')
-    .update({ username })
-    .eq('id', ctx.admin.id)
+  if (passwordChanged) {
+    const { error: updAuthErr } = await ctx.supabase.auth.updateUser({
+      password: newPassword,
+    })
+    if (updAuthErr) {
+      return jsonFail(updAuthErr.message, 422, { new_password: updAuthErr.message })
+    }
+  }
 
   await ctx.supabase.from('audit_logs').insert({
     admin_id: ctx.admin.id,
@@ -68,7 +73,7 @@ export async function PUT(request: NextRequest) {
     entity: 'admin_credentials',
     entity_id: ctx.admin.id,
     old_values: { username: ctx.admin.username },
-    new_values: { username, password_changed: passwordChanged },
+    new_values: { username: normalizedUsername, password_changed: passwordChanged },
   })
 
   await ctx.supabase.auth.signOut({ scope: 'global' })

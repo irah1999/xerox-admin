@@ -9,7 +9,7 @@ import { Button, Card, Field, Input } from '@/components/ui'
 import { apiErrors, apiFetch } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
 
-type S = { username: string; whatsapp_number: string }
+type S = { username: string; is_hidden_user?: boolean; whatsapp_number: string }
 
 function strength(p: string) {
   let s = 0
@@ -227,7 +227,7 @@ export default function SettingsClient() {
   if (isLoading || !data) return <div className="skeleton h-64 max-w-2xl" />
   return (
     <div className="grid max-w-5xl gap-6 lg:grid-cols-2">
-      <LoginDetails username={data.username} />
+      {!data.is_hidden_user && <LoginDetails username={data.username} />}
       <WhatsApp number={data.whatsapp_number} />
     </div>
   )
