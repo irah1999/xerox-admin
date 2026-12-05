@@ -6,10 +6,11 @@ export const ACTIVITY_CATEGORIES: ActivityCategory[] = ['activity', 'meeting', '
 export const ACTIVITY_COLORS: ActivityColor[] = ['blue', 'green', 'red', 'amber', 'purple']
 
 export const ACTIVITY_SELECT =
-  'id, activity_date, start_time, title, description, category, color, is_completed, created_at, updated_at'
+  'id, activity_date, end_date, start_time, title, description, category, color, is_completed, created_at, updated_at'
 
 export interface ValidatedActivityPayload {
   activity_date: string
+  end_date: string
   start_time: string | null
   title: string
   description: string | null
@@ -18,7 +19,7 @@ export interface ValidatedActivityPayload {
   is_completed?: boolean
 }
 
-/** Validate and normalize create/update payloads for calendar activities. */
+/** Validate and normalize create/update payloads for single-day or between-date activities. */
 export function validateActivityPayload(
   body: Record<string, unknown>,
   requireCompleted = false,
@@ -26,6 +27,8 @@ export function validateActivityPayload(
   const title = String(body.title ?? '').trim()
   const description = String(body.description ?? '').trim()
   const activityDate = validDate(String(body.activity_date ?? '').trim())
+  const rawEndDate = String(body.end_date ?? '').trim()
+  const parsedEndDate = rawEndDate ? validDate(rawEndDate) : activityDate
   const startTime = String(body.start_time ?? '').trim()
   const rawCategory = String(body.category ?? 'activity').trim().toLowerCase()
   const rawColor = String(body.color ?? 'blue').trim().toLowerCase()
@@ -43,7 +46,13 @@ export function validateActivityPayload(
   }
 
   if (!activityDate) {
-    errors.activity_date = 'Please select a valid date (YYYY-MM-DD).'
+    errors.activity_date = 'Please select a valid start date (YYYY-MM-DD).'
+  }
+
+  if (rawEndDate && !parsedEndDate) {
+    errors.end_date = 'Please select a valid end date (YYYY-MM-DD).'
+  } else if (activityDate && parsedEndDate && parsedEndDate < activityDate) {
+    errors.end_date = 'End date cannot be earlier than start date.'
   }
 
   if (startTime.length > 20) {
@@ -58,12 +67,13 @@ export function validateActivityPayload(
     errors.color = 'Invalid color.'
   }
 
-  if (Object.keys(errors).length > 0 || !activityDate) {
+  if (Object.keys(errors).length > 0 || !activityDate || !parsedEndDate) {
     return { errors }
   }
 
   const data: ValidatedActivityPayload = {
     activity_date: activityDate,
+    end_date: parsedEndDate,
     start_time: startTime || null,
     title,
     description: description || null,
@@ -78,7 +88,7 @@ export function validateActivityPayload(
   return { data }
 }
 
-/** Query filtered, non-deleted activities ordered chronologically. */
+/** Query filtered, non-deleted activities overlapping the requested date window. */
 export async function fetchActivities(
   supabase: SupabaseClient,
   sp: URLSearchParams,
@@ -93,8 +103,9 @@ export async function fetchActivities(
   const category = (sp.get('category') ?? '').trim().toLowerCase()
   const rawSearch = (sp.get('search') ?? '').trim()
 
+  // Interval overlap: [activity_date, end_date] overlaps [dateFrom, dateTo] iff end_date >= dateFrom && activity_date <= dateTo
   if (dateFrom) {
-    query = query.gte('activity_date', dateFrom)
+    query = query.gte('end_date', dateFrom)
   }
   if (dateTo) {
     query = query.lte('activity_date', dateTo)
@@ -112,6 +123,7 @@ export async function fetchActivities(
 
   const { data, error } = await query
     .order('activity_date', { ascending: true })
+    .order('end_date', { ascending: true })
     .order('start_time', { ascending: true, nullsFirst: false })
     .order('id', { ascending: true })
     .range(0, 4999)

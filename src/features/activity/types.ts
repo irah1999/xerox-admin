@@ -5,6 +5,7 @@ export type CalendarView = 'day' | 'week' | 'month' | 'year'
 export interface Activity {
   id: number
   activity_date: string
+  end_date: string
   start_time: string | null
   title: string
   description: string | null

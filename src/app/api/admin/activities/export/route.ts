@@ -5,7 +5,8 @@ import { fetchActivities } from '@/lib/activities'
 import type { Activity } from '@/features/activity/types'
 
 const HEADERS = [
-  'Date',
+  'Start Date',
+  'End Date',
   'Time',
   'Category',
   'Title',
@@ -34,6 +35,7 @@ function xmlEscape(s: string): string {
 function toExportRow(a: Activity): string[] {
   return [
     a.activity_date,
+    a.end_date || a.activity_date,
     a.start_time || '-',
     a.category.charAt(0).toUpperCase() + a.category.slice(1),
     a.title,
@@ -138,7 +140,7 @@ export async function GET(request: NextRequest) {
     ws.addRow(toExportRow(a).map((v) => safeCell(v)))
   }
 
-  const widths = [14, 18, 14, 34, 48, 14, 14]
+  const widths = [14, 14, 18, 14, 34, 48, 14, 14]
   HEADERS.forEach((h, idx) => {
     const col = ws.getColumn(idx + 1)
     col.width = Math.max(h.length + 4, widths[idx] ?? 16)

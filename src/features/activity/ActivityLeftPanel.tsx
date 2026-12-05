@@ -11,6 +11,7 @@ import {
 import {
   MONTH_NAMES,
   WEEKDAY_SHORT,
+  fmtShortDay,
   formatAgendaDayHeading,
   formatYmd,
   getMonthGridDays,
@@ -20,7 +21,6 @@ interface Props {
   miniMonth: Date
   selectedDate: string
   todayStr: string
-  activities: Activity[]
   byDate: Map<string, Activity[]>
   categoryFilter: ActivityCategory | 'all'
   onCategoryChange: (cat: ActivityCategory | 'all') => void
@@ -28,14 +28,13 @@ interface Props {
   onNextMiniMonth: () => void
   onSelectDate: (dateStr: string) => void
   onAddActivity: (dateStr: string) => void
-  onEditActivity: (activity: Activity) => void
+  onEditActivity: (activity: Activity, dateStr?: string) => void
 }
 
 export default function ActivityLeftPanel({
   miniMonth,
   selectedDate,
   todayStr,
-  activities,
   byDate,
   categoryFilter,
   onCategoryChange,
@@ -49,17 +48,14 @@ export default function ActivityLeftPanel({
   const monthIdx = miniMonth.getMonth()
   const days = getMonthGridDays(year, monthIdx)
 
-  // Show agenda grouped by date starting from selectedDate (or today), capped to upcoming days in loaded data
+  // Group expanded activities chronologically from selectedDate/today across both single-day and multi-day ranges
   const anchor = selectedDate < todayStr ? selectedDate : todayStr
   const agendaGroups: [string, Activity[]][] = []
-  const seenDates = new Set<string>()
-  for (const act of activities) {
-    if (act.activity_date >= anchor && !seenDates.has(act.activity_date)) {
-      seenDates.add(act.activity_date)
-      const list = byDate.get(act.activity_date) ?? []
-      if (list.length > 0) agendaGroups.push([act.activity_date, list])
-      if (agendaGroups.length >= 12) break
-    }
+  for (const dateKey of Array.from(byDate.keys()).sort()) {
+    if (dateKey < anchor) continue
+    const list = byDate.get(dateKey) ?? []
+    if (list.length > 0) agendaGroups.push([dateKey, list])
+    if (agendaGroups.length >= 12) break
   }
 
   return (
@@ -213,37 +209,47 @@ export default function ActivityLeftPanel({
                     {formatAgendaDayHeading(dateStr, todayStr)}
                   </div>
                   <div className="space-y-1.5">
-                    {dayItems.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onEditActivity(item)}
-                        className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-zinc-800/80"
-                      >
-                        <span
-                          className={cn(
-                            'mt-1.5 size-2 shrink-0 rounded-full',
-                            COLOR_PALETTE[item.color].dot,
-                          )}
-                        />
-                        <div className="min-w-0 flex-1">
-                          {item.start_time && (
-                            <div className="text-[11px] text-zinc-400">{item.start_time}</div>
-                          )}
-                          <div
+                    {dayItems.map((item) => {
+                      const isRange = Boolean(item.end_date && item.end_date > item.activity_date)
+                      return (
+                        <button
+                          key={`${dateStr}-${item.id}`}
+                          type="button"
+                          onClick={() => onEditActivity(item, dateStr)}
+                          className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-zinc-800/80"
+                        >
+                          <span
                             className={cn(
-                              'flex items-center gap-1 truncate text-xs font-medium text-zinc-100',
-                              item.is_completed && 'text-zinc-400 line-through',
+                              'mt-1.5 size-2 shrink-0 rounded-full',
+                              COLOR_PALETTE[item.color].dot,
                             )}
-                          >
-                            {item.is_completed && (
-                              <CheckCircle2 className="size-3 shrink-0 text-emerald-400" />
+                          />
+                          <div className="min-w-0 flex-1">
+                            {(item.start_time || isRange) && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400">
+                                {item.start_time && <span>{item.start_time}</span>}
+                                {isRange && (
+                                  <span className="rounded bg-zinc-800 px-1 py-0.2 text-[9px] text-zinc-300">
+                                    {fmtShortDay(item.activity_date)} – {fmtShortDay(item.end_date)}
+                                  </span>
+                                )}
+                              </div>
                             )}
-                            <span className="truncate">{item.title}</span>
+                            <div
+                              className={cn(
+                                'flex items-center gap-1 truncate text-xs font-medium text-zinc-100',
+                                item.is_completed && 'text-zinc-400 line-through',
+                              )}
+                            >
+                              {item.is_completed && (
+                                <CheckCircle2 className="size-3 shrink-0 text-emerald-400" />
+                              )}
+                              <span className="truncate">{item.title}</span>
+                            </div>
                           </div>
-                        </div>
-                      </button>
-                    ))}
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
               )
