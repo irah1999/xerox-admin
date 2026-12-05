@@ -1,4 +1,4 @@
-import type { CalendarView } from './types'
+import type { Activity, CalendarView } from './types'
 
 export const MONTH_NAMES = [
   'January',
@@ -118,4 +118,44 @@ export function formatAgendaDayHeading(dateStr: string, todayStr: string): strin
   if (dateStr === tomorrowStr) return `TOMORROW ${shortDate}`
   const weekday = dt.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()
   return `${weekday} ${shortDate}`
+}
+
+/** Number of inclusive days between two YYYY-MM-DD dates. */
+export function daySpanCount(startStr: string, endStr: string): number {
+  if (!startStr || !endStr || endStr < startStr) return 1
+  const s = parseYmd(startStr)
+  const e = parseYmd(endStr)
+  return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1
+}
+
+/** Format compact date label like `Dec 5` for multi-day pills. */
+export function fmtShortDay(dateStr: string): string {
+  const dt = parseYmd(dateStr)
+  return `${MONTH_NAMES[dt.getMonth()].slice(0, 3)} ${dt.getDate()}`
+}
+
+/** Expand single-day and date-range activities onto each visible YYYY-MM-DD date key. */
+export function expandActivitiesByDate(
+  activities: Activity[],
+  rangeFrom: string,
+  rangeTo: string,
+): Map<string, Activity[]> {
+  const map = new Map<string, Activity[]>()
+  for (const item of activities) {
+    const itemEnd = item.end_date && item.end_date >= item.activity_date ? item.end_date : item.activity_date
+    const fromStr = item.activity_date > rangeFrom ? item.activity_date : rangeFrom
+    const toStr = itemEnd < rangeTo ? itemEnd : rangeTo
+    if (toStr < fromStr) continue
+
+    let cursor = parseYmd(fromStr)
+    for (let step = 0; step <= 450; step++) {
+      const key = formatYmd(cursor)
+      if (key > toStr) break
+      const arr = map.get(key)
+      if (arr) arr.push(item)
+      else map.set(key, [item])
+      cursor = addDays(cursor, 1)
+    }
+  }
+  return map
 }

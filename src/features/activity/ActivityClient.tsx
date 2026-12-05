@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  CalendarRange,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -25,6 +26,8 @@ import {
   WEEKDAY_SHORT,
   addDays,
   addMonths,
+  expandActivitiesByDate,
+  fmtShortDay,
   formatRangeTitle,
   formatYmd,
   getFetchRange,
@@ -83,15 +86,10 @@ export default function ActivityClient() {
     },
   })
 
-  const byDate = useMemo(() => {
-    const map = new Map<string, Activity[]>()
-    for (const item of activities) {
-      const arr = map.get(item.activity_date)
-      if (arr) arr.push(item)
-      else map.set(item.activity_date, [item])
-    }
-    return map
-  }, [activities])
+  const byDate = useMemo(
+    () => expandActivitiesByDate(activities, dateFrom, dateTo),
+    [activities, dateFrom, dateTo],
+  )
 
   function refresh() {
     void qc.invalidateQueries({ queryKey: ['activities'] })
@@ -104,8 +102,8 @@ export default function ActivityClient() {
     setModalOpen(true)
   }
 
-  function openEdit(act: Activity) {
-    setSelectedDate(act.activity_date)
+  function openEdit(act: Activity, clickedDate?: string) {
+    setSelectedDate(clickedDate ?? act.activity_date)
     setEditing(act)
     setModalDate(act.activity_date)
     setModalOpen(true)
@@ -181,7 +179,7 @@ export default function ActivityClient() {
         <div>
           <h1 className="text-xl font-bold tracking-tight">Activity &amp; Meetings</h1>
           <p className="text-xs text-muted">
-            Click any day on the calendar to store daily, monthly, or yearly activities and export reports.
+            Click any day or set From/To dates to schedule single-day or common between-date tasks and export reports.
           </p>
         </div>
         <Button onClick={() => openCreate(selectedDate)}>
@@ -195,7 +193,6 @@ export default function ActivityClient() {
           miniMonth={miniMonth}
           selectedDate={selectedDate}
           todayStr={todayStr}
-          activities={activities}
           byDate={byDate}
           categoryFilter={categoryFilter}
           onCategoryChange={setCategoryFilter}
@@ -386,7 +383,7 @@ function MonthView({
   todayStr: string
   byDate: Map<string, Activity[]>
   onClickDay: (dateStr: string) => void
-  onClickActivity: (act: Activity) => void
+  onClickActivity: (act: Activity, dateStr?: string) => void
   onSwitchToDay: (dateStr: string) => void
 }) {
   const year = cursorDate.getFullYear()
@@ -455,29 +452,40 @@ function MonthView({
               </div>
 
               <div className="space-y-1">
-                {visible.map((act) => (
-                  <button
-                    key={act.id}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onClickActivity(act)
-                    }}
-                    className={cn(
-                      'flex w-full items-center gap-1 rounded border px-1.5 py-0.5 text-left text-[11px] font-medium transition hover:opacity-90',
-                      COLOR_PALETTE[act.color].pill,
-                      act.is_completed && 'opacity-65 line-through',
-                    )}
-                  >
-                    <span
-                      className={cn('size-1.5 shrink-0 rounded-full', COLOR_PALETTE[act.color].dot)}
-                    />
-                    <span className="truncate">
-                      {act.start_time ? `${act.start_time} · ` : ''}
-                      {act.title}
-                    </span>
-                  </button>
-                ))}
+                {visible.map((act) => {
+                  const isRange = Boolean(act.end_date && act.end_date > act.activity_date)
+                  return (
+                    <button
+                      key={`${dateStr}-${act.id}`}
+                      type="button"
+                      title={
+                        isRange
+                          ? `${act.title} (${act.activity_date} → ${act.end_date})`
+                          : act.title
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onClickActivity(act, dateStr)
+                      }}
+                      className={cn(
+                        'flex w-full items-center gap-1 rounded border px-1.5 py-0.5 text-left text-[11px] font-medium transition hover:opacity-90',
+                        COLOR_PALETTE[act.color].pill,
+                        act.is_completed && 'opacity-65 line-through',
+                      )}
+                    >
+                      <span
+                        className={cn('size-1.5 shrink-0 rounded-full', COLOR_PALETTE[act.color].dot)}
+                      />
+                      <span className="truncate">
+                        {act.start_time ? `${act.start_time} · ` : ''}
+                        {act.title}
+                      </span>
+                      {isRange && (
+                        <CalendarRange className="ml-auto size-2.5 shrink-0 opacity-75" />
+                      )}
+                    </button>
+                  )
+                })}
                 {overflow > 0 && (
                   <button
                     type="button"
@@ -513,7 +521,7 @@ function WeekView({
   todayStr: string
   byDate: Map<string, Activity[]>
   onClickDay: (dateStr: string) => void
-  onClickActivity: (act: Activity) => void
+  onClickActivity: (act: Activity, dateStr?: string) => void
   onToggleComplete: (act: Activity) => void
 }) {
   const days = getWeekDays(cursorDate)
@@ -566,52 +574,63 @@ function WeekView({
                   Click to add
                 </div>
               ) : (
-                items.map((act) => (
-                  <div
-                    key={act.id}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onClickActivity(act)
-                    }}
-                    className={cn(
-                      'rounded-lg border border-border bg-card p-2 shadow-2xs transition hover:border-primary/50',
-                      COLOR_PALETTE[act.color].card,
-                      act.is_completed && 'opacity-70',
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-1">
-                      <span
-                        className={cn(
-                          'text-xs font-semibold leading-snug',
-                          act.is_completed && 'line-through',
-                        )}
-                      >
-                        {act.title}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onToggleComplete(act)
-                        }}
-                        aria-label="Toggle completed"
-                        className="shrink-0 text-muted hover:text-primary"
-                      >
-                        {act.is_completed ? (
-                          <CheckCircle2 className="size-3.5 text-emerald-500" />
-                        ) : (
-                          <Circle className="size-3.5" />
-                        )}
-                      </button>
+                items.map((act) => {
+                  const isRange = Boolean(act.end_date && act.end_date > act.activity_date)
+                  return (
+                    <div
+                      key={`${dateStr}-${act.id}`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onClickActivity(act, dateStr)
+                      }}
+                      className={cn(
+                        'rounded-lg border border-border bg-card p-2 shadow-2xs transition hover:border-primary/50',
+                        COLOR_PALETTE[act.color].card,
+                        act.is_completed && 'opacity-70',
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-1">
+                        <span
+                          className={cn(
+                            'text-xs font-semibold leading-snug',
+                            act.is_completed && 'line-through',
+                          )}
+                        >
+                          {act.title}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onToggleComplete(act)
+                          }}
+                          aria-label="Toggle completed"
+                          className="shrink-0 text-muted hover:text-primary"
+                        >
+                          {act.is_completed ? (
+                            <CheckCircle2 className="size-3.5 text-emerald-500" />
+                          ) : (
+                            <Circle className="size-3.5" />
+                          )}
+                        </button>
+                      </div>
+                      {(act.start_time || isRange) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-muted">
+                          {act.start_time && <span>{act.start_time}</span>}
+                          {isRange && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-muted-surface px-1 py-0.2 text-[9px]">
+                              <CalendarRange className="size-2.5" />
+                              {fmtShortDay(act.activity_date)}–{fmtShortDay(act.end_date)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {act.description && (
+                        <p className="mt-1 line-clamp-2 text-[11px] text-muted">{act.description}</p>
+                      )}
                     </div>
-                    {act.start_time && (
-                      <div className="mt-1 text-[10px] font-medium text-muted">{act.start_time}</div>
-                    )}
-                    {act.description && (
-                      <p className="mt-1 line-clamp-2 text-[11px] text-muted">{act.description}</p>
-                    )}
-                  </div>
-                ))
+                  )
+                })
               )}
             </div>
           </div>
@@ -692,6 +711,12 @@ function DayView({
                   <span className="rounded-full bg-muted-surface px-2 py-0.5 text-[11px] font-medium capitalize text-muted">
                     {act.category}
                   </span>
+                  {act.end_date && act.end_date > act.activity_date && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950/60 dark:text-sky-200">
+                      <CalendarRange className="size-3" />
+                      {act.activity_date} → {act.end_date}
+                    </span>
+                  )}
                   {act.start_time && (
                     <span className="text-xs font-medium text-sky-600 dark:text-sky-400">
                       {act.start_time}

@@ -1863,3 +1863,28 @@ end;
 $$;
 
 grant execute on function public.update_own_admin_credentials(text) to authenticated;
+
+
+-- =====================================================================
+-- Migration 006: Date Range (Between Date) Support for Common Activities
+-- =====================================================================
+
+alter table public.activities
+  add column if not exists end_date date;
+
+update public.activities
+   set end_date = activity_date
+ where end_date is null;
+
+alter table public.activities
+  alter column end_date set not null;
+
+alter table public.activities
+  drop constraint if exists chk_activities_end_date;
+
+alter table public.activities
+  add constraint chk_activities_end_date check (end_date >= activity_date);
+
+create index if not exists idx_activities_range
+  on public.activities (activity_date, end_date, id)
+  where deleted_at is null;

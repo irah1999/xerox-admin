@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, Trash2 } from 'lucide-react'
+import { CalendarRange, Check, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { apiErrors, apiFetch } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
 import { Button, ConfirmDialog, Field, Input, Modal, Select, Textarea } from '@/components/ui'
+import { daySpanCount } from './calendar-helpers'
 import {
   CATEGORY_OPTIONS,
   COLOR_PALETTE,
@@ -33,6 +34,8 @@ export default function ActivityModal({
 }: Props) {
   const isEdit = Boolean(activity)
   const [activityDate, setActivityDate] = useState(initialDate)
+  const [endDate, setEndDate] = useState(initialDate)
+  const [endTouched, setEndTouched] = useState(false)
   const [startTime, setStartTime] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -49,7 +52,10 @@ export default function ActivityModal({
     setErrors({})
     setConfirmDelete(false)
     if (activity) {
+      const end = activity.end_date || activity.activity_date
       setActivityDate(activity.activity_date)
+      setEndDate(end)
+      setEndTouched(end > activity.activity_date)
       setStartTime(activity.start_time ?? '')
       setTitle(activity.title)
       setDescription(activity.description ?? '')
@@ -58,6 +64,8 @@ export default function ActivityModal({
       setIsCompleted(activity.is_completed)
     } else {
       setActivityDate(initialDate)
+      setEndDate(initialDate)
+      setEndTouched(false)
       setStartTime('')
       setTitle('')
       setDescription('')
@@ -67,11 +75,30 @@ export default function ActivityModal({
     }
   }, [open, activity, initialDate])
 
+  function handleStartDateChange(val: string) {
+    setActivityDate(val)
+    if (!endTouched || !endDate || val > endDate) {
+      setEndDate(val)
+    }
+  }
+
+  function handleEndDateChange(val: string) {
+    setEndDate(val)
+    setEndTouched(Boolean(val && val !== activityDate))
+  }
+
+  const isMultiDay = Boolean(activityDate && endDate && endDate > activityDate)
+  const spanDays = daySpanCount(activityDate, endDate)
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const nextErr: Record<string, string> = {}
     if (!title.trim()) nextErr.title = 'Title is required.'
-    if (!activityDate) nextErr.activity_date = 'Date is required.'
+    if (!activityDate) nextErr.activity_date = 'Start date is required.'
+    const effectiveEnd = endDate || activityDate
+    if (activityDate && effectiveEnd < activityDate) {
+      nextErr.end_date = 'End date cannot be earlier than start date.'
+    }
     if (Object.keys(nextErr).length > 0) {
       setErrors(nextErr)
       return
@@ -82,6 +109,7 @@ export default function ActivityModal({
     try {
       const payload = {
         activity_date: activityDate,
+        end_date: effectiveEnd,
         start_time: startTime.trim() || null,
         title: title.trim(),
         description: description.trim() || null,
@@ -100,7 +128,7 @@ export default function ActivityModal({
           method: 'POST',
           body: JSON.stringify(payload),
         })
-        toast.success('Activity saved.')
+        toast.success(isMultiDay ? `Common task saved across ${spanDays} days.` : 'Activity saved.')
       }
       onSaved()
       onClose()
@@ -138,34 +166,65 @@ export default function ActivityModal({
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Date" required error={errors.activity_date}>
+            <Field label="From Date" required error={errors.activity_date}>
               <Input
                 type="date"
                 value={activityDate}
-                onChange={(e) => setActivityDate(e.target.value)}
+                onChange={(e) => handleStartDateChange(e.target.value)}
                 required
               />
             </Field>
+            <Field label="To Date (Optional Range)" error={errors.end_date}>
+              <Input
+                type="date"
+                min={activityDate}
+                value={endDate}
+                onChange={(e) => handleEndDateChange(e.target.value)}
+              />
+            </Field>
+          </div>
+
+          {isMultiDay && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+              <span className="flex items-center gap-1.5 font-medium">
+                <CalendarRange className="size-3.5 shrink-0" />
+                Common task across {spanDays} days ({activityDate} → {endDate})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEndDate(activityDate)
+                  setEndTouched(false)
+                }}
+                className="font-semibold underline hover:opacity-80"
+              >
+                Single day
+              </button>
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <Field label="Title" required error={errors.title}>
+                <Input
+                  placeholder="Meeting or common task title..."
+                  maxLength={150}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  autoFocus
+                  required
+                />
+              </Field>
+            </div>
             <Field label="Time (Optional)" error={errors.start_time}>
               <Input
-                placeholder="e.g. 10:00 AM - 11:00 AM"
+                placeholder="10:00 AM"
                 maxLength={20}
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
               />
             </Field>
           </div>
-
-          <Field label="Title" required error={errors.title}>
-            <Input
-              placeholder="Meeting or activity title..."
-              maxLength={150}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              autoFocus
-              required
-            />
-          </Field>
 
           <Field
             label="Description"
@@ -258,7 +317,7 @@ export default function ActivityModal({
       <ConfirmDialog
         open={confirmDelete}
         title="Delete Activity"
-        message={`Delete "${activity?.title ?? ''}" from ${activity?.activity_date ?? ''}?`}
+        message={`Delete "${activity?.title ?? ''}" (${activity?.activity_date ?? ''}${activity && activity.end_date > activity.activity_date ? ` → ${activity.end_date}` : ''})?`}
         confirmText="Delete"
         loading={deleting}
         onConfirm={handleDelete}
